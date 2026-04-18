@@ -8,8 +8,8 @@ module Cq
     class HistoryScanner
       GEMINI_DIR = Pathname.new(Dir.home).join(".gemini")
 
-      def initialize(gemini_dir: GEMINI_DIR)
-        @gemini_dir = Pathname.new(gemini_dir)
+      def initialize(gemini_dir: nil)
+        @gemini_dir = Pathname.new(gemini_dir || GEMINI_DIR)
       end
 
       def sessions
