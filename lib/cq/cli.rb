@@ -31,7 +31,7 @@ module Cq
     def handle_gemini(args)
       parser = OptionParser.new do |opts|
         opts.banner = "Usage: cq gemini [command] [options]"
-        opts.on("-l", "Long format") { @options[:long] = true }
+        opts.on("-l", "Long format / UUID only for grep") { @options[:long] = true }
         opts.on("-f", "Do not sort") { @options[:no_sort] = true }
       end
 
@@ -49,8 +49,7 @@ module Cq
       when "show"
         execute_show(args.shift)
       when "grep"
-        # Step 4
-        puts "grep is not implemented yet"
+        execute_grep(args.shift)
       else
         puts "Unknown gemini action: #{action}"
       end
@@ -91,6 +90,31 @@ module Cq
         puts session.to_markdown(project_path: scanner.project_path(session))
       else
         puts "Session not found: #{id}"
+      end
+    end
+
+    def execute_grep(phrase)
+      if phrase.nil?
+        puts "Usage: cq gemini grep PHRASE"
+        return
+      end
+
+      scanner = Gemini::HistoryScanner.new(gemini_dir: @gemini_dir)
+      sessions = scanner.sessions
+
+      unless @options[:no_sort]
+        sessions = sessions.sort_by(&:last_updated).reverse
+      end
+
+      sessions.each do |s|
+        if @options[:long]
+          puts s.session_id if s.match?(phrase)
+        else
+          lines = s.matching_lines(phrase)
+          lines.each do |line|
+            puts "#{s.session_id}: #{line}"
+          end
+        end
       end
     end
   end

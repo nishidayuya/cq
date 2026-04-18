@@ -38,6 +38,25 @@ module Cq
         lines.join("\n")
       end
 
+      def match?(phrase)
+        regex = Regexp.new(phrase, Regexp::IGNORECASE)
+        messages.any? do |msg|
+          message_content(msg).match?(regex)
+        end
+      end
+
+      def matching_lines(phrase)
+        regex = Regexp.new(phrase, Regexp::IGNORECASE)
+        results = []
+        messages.each do |msg|
+          content = message_content(msg)
+          content.split("\n").each do |line|
+            results << line if line.match?(regex)
+          end
+        end
+        results
+      end
+
       private
 
       def load_data

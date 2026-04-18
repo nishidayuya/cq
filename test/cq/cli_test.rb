@@ -98,4 +98,16 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_match(/#### 📥 Tool Response/, output)
     assert_match(/file1/, output)
   end
+
+  def test_gemini_grep
+    Cq::Cli.start(["gemini", "grep", "Msg 1"], gemini_dir: @gemini_dir)
+    output = $stdout.string.split("\n")
+    assert_match(/uuid-1: Msg 1/, output[0])
+  end
+
+  def test_gemini_grep_uuid_only
+    Cq::Cli.start(["gemini", "-l", "grep", "Msg 2"], gemini_dir: @gemini_dir)
+    output = $stdout.string.split("\n")
+    assert_equal "uuid-2", output[0]
+  end
 end
