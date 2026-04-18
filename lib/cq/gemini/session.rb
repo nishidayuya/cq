@@ -39,14 +39,14 @@ module Cq
       end
 
       def match?(phrase)
-        regex = Regexp.new(phrase, Regexp::IGNORECASE)
+        regex = Regexp.new(phrase.to_s.force_encoding("UTF-8"), Regexp::IGNORECASE)
         messages.any? do |msg|
           message_content(msg).match?(regex)
         end
       end
 
       def matching_lines(phrase)
-        regex = Regexp.new(phrase, Regexp::IGNORECASE)
+        regex = Regexp.new(phrase.to_s.force_encoding("UTF-8"), Regexp::IGNORECASE)
         results = []
         messages.each do |msg|
           content = message_content(msg)
@@ -60,7 +60,7 @@ module Cq
       private
 
       def load_data
-        data = JSON.parse(File.read(file_path))
+        data = JSON.parse(File.read(file_path, encoding: "UTF-8"))
         @session_id = data["sessionId"]
         @start_time = Time.parse(data["startTime"]) if data["startTime"]
         @last_updated = Time.parse(data["lastUpdated"]) if data["lastUpdated"]

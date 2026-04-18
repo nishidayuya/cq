@@ -45,11 +45,7 @@ module Cq
           path = @gemini_dir.join("projects.json")
           return {} unless path.exist?
 
-          # Note: projects.json might have path -> name mapping.
-          # We might need to handle hash to path mapping if stored elsewhere,
-          # but based on initial investigation, tmp/<hash> matches project_id.
-          # Let's see if we can map them.
-          JSON.parse(path.read)["projects"] || {}
+          JSON.parse(path.read(encoding: "UTF-8"))["projects"] || {}
         rescue StandardError
           {}
         end
