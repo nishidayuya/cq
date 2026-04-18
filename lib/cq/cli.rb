@@ -47,8 +47,7 @@ module Cq
       when "list", "ls"
         execute_list
       when "show"
-        # Step 3
-        puts "show is not implemented yet"
+        execute_show(args.shift)
       when "grep"
         # Step 4
         puts "grep is not implemented yet"
@@ -76,6 +75,22 @@ module Cq
       sessions.each do |s|
         path = scanner.project_path(s)
         puts "#{s.session_id} | #{s.last_updated} | #{s.start_time} | #{path} | #{s.title}"
+      end
+    end
+
+    def execute_show(id)
+      if id.nil?
+        puts "Usage: cq gemini show UUID"
+        return
+      end
+
+      scanner = Gemini::HistoryScanner.new(gemini_dir: @gemini_dir)
+      session = scanner.find_by_id(id)
+
+      if session
+        puts session.to_markdown(project_path: scanner.project_path(session))
+      else
+        puts "Session not found: #{id}"
       end
     end
   end

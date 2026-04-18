@@ -16,6 +16,10 @@ module Cq
         @sessions ||= scan_sessions
       end
 
+      def find_by_id(id)
+        sessions.find { |s| s.session_id == id || s.session_id.start_with?(id) }
+      end
+
       def project_path(session)
         projects[session.project_hash] || projects_by_name[session_project_dir_name(session)] || "Unknown"
       end
