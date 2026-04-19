@@ -1,8 +1,34 @@
 AllCops:
+  EnabledByDefault: true
   NewCops: enable
 
 Metrics:
   Enabled: false
+
+# If `EnabledByDefault: true`:
+Lint/ConstantResolution:
+  Enabled: false
+Lint/NoReturnInBeginEndBlocks:
+  Enabled: false
+Style/ConstantVisibility:
+  Enabled: false
+Style/Copyright:
+  Enabled: false
+Style/InlineComment:
+  Enabled: false
+Style/MissingElse:
+  Enabled: false
+
+Bundler/GemVersion:
+  Enabled: true
+  EnforcedStyle: forbidden
+  #AllowedGems:
+  #  -
+
+Bundler/GemComment:
+  Enabled: true
+  OnlyFor:
+    - restrictive_version_specifiers
 
 # We adopt "Semantic Block".
 # In "Semantic Block" way, "{...}" block and "do ... end" block are
@@ -20,6 +46,15 @@ Style/BlockDelimiters:
 # For low indent level.
 Style/ClassAndModuleChildren:
   EnforcedStyle: compact
+
+# For more natual private singleton methods
+Style/ClassMethodsDefinitions:
+  Enabled: true
+  EnforcedStyle: self_class
+
+# For less diff when changed
+Style/EmptyMethod:
+  EnforcedStyle: expanded
 
 # "if !a" is better than "unless a", we think.
 # Because condition(s) often will be appended another codition(s).
@@ -76,6 +111,9 @@ Layout/DotPosition:
   EnforcedStyle: trailing
 
 Naming/MethodParameterName:
+  inherit_mode:
+    merge:
+      - AllowedNames
   AllowedNames:
     - mm # milli meters
     - pt # points
