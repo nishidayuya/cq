@@ -39,6 +39,7 @@ class Cq::Cli
           @options[:long] = true
         end
         opts.on("-f", "Do not sort") { @options[:no_sort] = true }
+        opts.on("-v", "Verbose output") { @options[:verbose] = true }
       end
 
     begin
@@ -89,7 +90,7 @@ class Cq::Cli
     scanner = Cq::Gemini::HistoryScanner.new(gemini_dir: @gemini_dir)
     session = scanner.find_by_id(id)
     if session
-      puts(session.to_markdown(project_path: scanner.project_path(session)))
+      puts(session.to_markdown(project_path: scanner.project_path(session), verbose: @options[:verbose]))
     else
       puts("Session not found: #{id}")
     end

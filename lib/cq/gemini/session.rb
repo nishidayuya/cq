@@ -24,7 +24,7 @@ class Cq::Gemini::Session
   end
 
   # Convert the session to markdown format
-  def to_markdown(project_path: "Unknown")
+  def to_markdown(project_path: "Unknown", verbose: false)
     lines = []
     lines << "# Session: #{session_id}"
     lines << "- **Project Path:** #{project_path}"
@@ -34,7 +34,7 @@ class Cq::Gemini::Session
     lines << ""
 
     messages.each do |msg|
-      lines << format_message(msg)
+      lines << format_message(msg, verbose:)
       lines << ""
     end
 
@@ -81,12 +81,12 @@ class Cq::Gemini::Session
     end
   end
 
-  def format_message(msg)
+  def format_message(msg, verbose: false)
     case msg["type"]
     when "user"
       "### User\n#{message_content(msg)}"
     when "gemini", "model"
-      format_gemini_message(msg)
+      format_gemini_message(msg, verbose:)
     when "info"
       "_Info: #{message_content(msg)}_"
     else
@@ -94,25 +94,29 @@ class Cq::Gemini::Session
     end
   end
 
-  def format_gemini_message(msg)
+  def format_gemini_message(msg, verbose: false)
     sections = ["### Model"]
-    if msg["thoughts"] && !msg["thoughts"].empty?
+    if verbose && msg["thoughts"] && !msg["thoughts"].empty?
       thought_text = msg["thoughts"].map { |t| t["description"] }.
                        join("\n\n")
       sections << "> **Thought:** #{thought_text.gsub("\n", "\n> ")}"
     end
-    sections << message_content(msg)
 
-    msg["toolCalls"]&.each do |tc|
-      sections << "#### 🛠 Tool Call: `#{tc['name']}`"
-      sections << "```json\n#{JSON.pretty_generate(tc['args'])}\n```"
-      next unless tc["result"]
+    content = message_content(msg)
+    sections << content unless content.empty?
 
-      sections << "#### 📥 Tool Response"
-      tc["result"].each do |res|
-        response_data = res.dig("functionResponse", "response") || res
-        output = response_data["output"] || response_data.to_s
-        sections << "```text\n#{output}\n```"
+    if verbose && msg["toolCalls"]
+      msg["toolCalls"].each do |tc|
+        sections << "#### 🛠 Tool Call: `#{tc['name']}`"
+        sections << "```json\n#{JSON.pretty_generate(tc['args'])}\n```"
+        next unless tc["result"]
+
+        sections << "#### 📥 Tool Response"
+        tc["result"].each do |res|
+          response_data = res.dig("functionResponse", "response") || res
+          output = response_data["output"] || response_data.to_s
+          sections << "```text\n#{output}\n```"
+        end
       end
     end
 

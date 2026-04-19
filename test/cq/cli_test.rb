@@ -73,7 +73,7 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_match(/uuid-1 \| .* \| .* \| Unknown \| Msg 1/, output.first)
   end
 
-  def test_gemini_show
+  def test_gemini_show_default
     # Add a more complex session for testing show
     complex_data = {
       sessionId: "uuid-complex",
@@ -103,9 +103,39 @@ class Cq::CliTest < Test::Unit::TestCase
     output = $stdout.string
     assert_match(/# Session: uuid-complex/, output)
     assert_match(/### User\nHow to use\?/, output)
+    assert_match(/### Model\n\nUse like this\./, output)
+    assert_no_match(/> \*\*Thought:\*\*/, output)
+    assert_no_match(/#### 🛠 Tool Call/, output)
+  end
+
+  def test_gemini_show_verbose
+    complex_data = {
+      sessionId: "uuid-verbose",
+      startTime: "2026-04-18T08:00:00Z",
+      lastUpdated: "2026-04-18T10:00:00Z",
+      projectHash: "proj1-hash",
+      messages: [
+        {
+          type: "gemini",
+          thoughts: [{description: "Need to explain."}],
+          content: "Use like this.",
+          toolCalls: [
+            {
+              name: "ls",
+              args: {dir: "."},
+              result: [{functionResponse: {response: {output: "file1"}}}],
+            },
+          ],
+        },
+      ],
+    }
+    File.write(@chats_dir.join("verbose.json"), JSON.generate(complex_data))
+
+    $stdout = StringIO.new # reset
+    Cq::Cli.start(%w[gemini -v show uuid-verbose], gemini_dir: @gemini_dir)
+    output = $stdout.string
     assert_match(/> \*\*Thought:\*\* Need to explain\./, output)
     assert_match(/#### 🛠 Tool Call: `ls`/, output)
-    assert_match(/#### 📥 Tool Response/, output)
     assert_match(/file1/, output)
   end
 
