@@ -41,9 +41,28 @@ Gemini CLIの会話履歴をプロジェクト横断で管理するための `cq
 #### `cq gemini show UUID`
 - 指定された UUID を持つ JSON ファイルを探して表示。
 - **Markdown形式**で出力し、閲覧や文書への貼り付けを容易にする。
-- 会話の流れ（User / Model / Tool）を構造的に表示する。
+- デフォルトでは、ModelがUserに伝えた内容（`content`）のみを表示し、`Thought`, `Tool Call`, `Tool Response` は非表示とする。
+- `-v` オプションが指定された場合は、詳細（Thought / Tool Call / Tool Response）を含むすべての情報を構造的に表示する。
 
-##### 出力例:
+##### デフォルト出力例:
+```markdown
+# Session: 1451101d-1885-42e0-86e1-101ea31f5d17
+- **Project Path:** /workspaces/cq
+- **Date:** 2026-04-18 08:21:45 +0000
+
+---
+
+### User
+Gemini CLIの会話履歴を扱うコマンドcqを作りたいです．...
+
+### Model
+Gemini CLIの会話履歴を管理する`cq`コマンドの実装計画を策定します。...
+
+### Model
+履歴の場所を確認しました。...
+```
+
+##### `-v` 指定時の出力例:
 ```markdown
 # Session: 1451101d-1885-42e0-86e1-101ea31f5d17
 - **Project Path:** /workspaces/cq
