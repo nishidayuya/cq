@@ -120,4 +120,10 @@ class Cq::CliTest < Test::Unit::TestCase
     output = $stdout.string.split("\n")
     assert_equal("uuid-2", output.first)
   end
+
+  def test_gemini_g_alias
+    Cq::Cli.start(%w[g list], gemini_dir: @gemini_dir)
+    output = $stdout.string.split("\n")
+    assert_equal("uuid-1", output.first)
+  end
 end

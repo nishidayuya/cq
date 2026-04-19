@@ -21,7 +21,7 @@ class Cq::Cli
   def start(args)
     subcommand = args.shift
     case subcommand
-    when "gemini"
+    when "gemini", "g"
       handle_gemini(args)
     else
       puts("Unknown subcommand: #{subcommand}") if subcommand
