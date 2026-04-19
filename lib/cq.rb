@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
-require_relative "cq/version"
-require_relative "cq/gemini/session"
-require_relative "cq/gemini/history_scanner"
-require_relative "cq/cli"
-
+# Cq is a tool for managing Gemini history
 module Cq
-  class Error < StandardError; end
-  # Your code goes here...
+  # Gemini related functionality
+  module Gemini
+  end
+
+  # Base error class for Cq
+  class Error < StandardError
+  end
 end
+
+require_relative "cq/cli"
+require_relative "cq/gemini/history_scanner"
+require_relative "cq/gemini/session"
+require_relative "cq/version"

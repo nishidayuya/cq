@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "test_helper"
-require "stringio"
-require "tmpdir"
 require "fileutils"
+require "stringio"
+require "test_helper"
+require "tmpdir"
 
 class Cq::CliTest < Test::Unit::TestCase
   def setup
@@ -13,22 +13,32 @@ class Cq::CliTest < Test::Unit::TestCase
     FileUtils.mkdir_p(@chats_dir)
 
     # Session 1 (newer)
-    File.write(@chats_dir.join("s1.json"), JSON.generate({
-      "sessionId" => "uuid-1",
-      "startTime" => "2026-04-18T08:00:00Z",
-      "lastUpdated" => "2026-04-18T10:00:00Z",
-      "projectHash" => "proj1-hash",
-      "messages" => [{ "type" => "user", "content" => "Msg 1" }]
-    }))
+    File.write(
+      @chats_dir.join("s1.json"),
+      JSON.generate(
+        {
+          sessionId: "uuid-1",
+          startTime: "2026-04-18T08:00:00Z",
+          lastUpdated: "2026-04-18T10:00:00Z",
+          projectHash: "proj1-hash",
+          messages: [{type: "user", content: "Msg 1"}],
+        },
+      ),
+    )
 
     # Session 2 (older)
-    File.write(@chats_dir.join("s2.json"), JSON.generate({
-      "sessionId" => "uuid-2",
-      "startTime" => "2026-04-18T08:00:00Z",
-      "lastUpdated" => "2026-04-18T09:00:00Z",
-      "projectHash" => "proj1-hash",
-      "messages" => [{ "type" => "user", "content" => "Msg 2" }]
-    }))
+    File.write(
+      @chats_dir.join("s2.json"),
+      JSON.generate(
+        {
+          sessionId: "uuid-2",
+          startTime: "2026-04-18T08:00:00Z",
+          lastUpdated: "2026-04-18T09:00:00Z",
+          projectHash: "proj1-hash",
+          messages: [{type: "user", content: "Msg 2"}],
+        },
+      ),
+    )
 
     @original_stdout = $stdout
     $stdout = StringIO.new
@@ -40,10 +50,10 @@ class Cq::CliTest < Test::Unit::TestCase
   end
 
   def test_gemini_list_sorts_by_last_updated_by_default
-    Cq::Cli.start(["gemini", "list"], gemini_dir: @gemini_dir)
+    Cq::Cli.start(%w[gemini list], gemini_dir: @gemini_dir)
     output = $stdout.string.split("\n")
-    assert_equal "uuid-1", output[0]
-    assert_equal "uuid-2", output[1]
+    assert_equal("uuid-1", output.first)
+    assert_equal("uuid-2", output[1])
   end
 
   def test_gemini_list_no_sort_with_f_option
@@ -51,45 +61,45 @@ class Cq::CliTest < Test::Unit::TestCase
     # In this test, s1.json and s2.json might come in any order if -f is specified.
     Cq::Cli.start(["gemini", "list", "-f"], gemini_dir: @gemini_dir)
     output = $stdout.string.split("\n")
-    assert_equal 2, output.size
-    assert output.include?("uuid-1")
-    assert output.include?("uuid-2")
+    assert_equal(2, output.size)
+    assert(output.include?("uuid-1"))
+    assert(output.include?("uuid-2"))
   end
 
   def test_gemini_list_long_format
     Cq::Cli.start(["gemini", "-l", "list"], gemini_dir: @gemini_dir)
     output = $stdout.string.split("\n")
     # Format: UUID | lastUpdated | startTime | Path | Title
-    assert_match(/uuid-1 \| .* \| .* \| Unknown \| Msg 1/, output[0])
+    assert_match(/uuid-1 \| .* \| .* \| Unknown \| Msg 1/, output.first)
   end
 
   def test_gemini_show
     # Add a more complex session for testing show
     complex_data = {
-      "sessionId" => "uuid-complex",
-      "startTime" => "2026-04-18T08:00:00Z",
-      "lastUpdated" => "2026-04-18T10:00:00Z",
-      "projectHash" => "proj1-hash",
-      "messages" => [
-        { "type" => "user", "content" => "How to use?" },
+      sessionId: "uuid-complex",
+      startTime: "2026-04-18T08:00:00Z",
+      lastUpdated: "2026-04-18T10:00:00Z",
+      projectHash: "proj1-hash",
+      messages: [
+        {type: "user", content: "How to use?"},
         {
-          "type" => "gemini",
-          "thoughts" => [{ "description" => "Need to explain." }],
-          "content" => "Use like this.",
-          "toolCalls" => [
+          type: "gemini",
+          thoughts: [{description: "Need to explain."}],
+          content: "Use like this.",
+          toolCalls: [
             {
-              "name" => "ls",
-              "args" => { "dir" => "." },
-              "result" => [{ "functionResponse" => { "response" => { "output" => "file1" } } }]
-            }
-          ]
-        }
-      ]
+              name: "ls",
+              args: {dir: "."},
+              result: [{functionResponse: {response: {output: "file1"}}}],
+            },
+          ],
+        },
+      ],
     }
     File.write(@chats_dir.join("complex.json"), JSON.generate(complex_data))
 
     $stdout = StringIO.new # reset
-    Cq::Cli.start(["gemini", "show", "uuid-complex"], gemini_dir: @gemini_dir)
+    Cq::Cli.start(%w[gemini show uuid-complex], gemini_dir: @gemini_dir)
     output = $stdout.string
     assert_match(/# Session: uuid-complex/, output)
     assert_match(/### User\nHow to use\?/, output)
@@ -102,12 +112,12 @@ class Cq::CliTest < Test::Unit::TestCase
   def test_gemini_grep
     Cq::Cli.start(["gemini", "grep", "Msg 1"], gemini_dir: @gemini_dir)
     output = $stdout.string.split("\n")
-    assert_match(/uuid-1: Msg 1/, output[0])
+    assert_match(/uuid-1: Msg 1/, output.first)
   end
 
   def test_gemini_grep_uuid_only
     Cq::Cli.start(["gemini", "-l", "grep", "Msg 2"], gemini_dir: @gemini_dir)
     output = $stdout.string.split("\n")
-    assert_equal "uuid-2", output[0]
+    assert_equal("uuid-2", output.first)
   end
 end

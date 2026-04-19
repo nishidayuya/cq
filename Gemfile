@@ -7,5 +7,5 @@ gemspec
 
 gem "irb"
 gem "rake"
-gem "test-unit"
 gem "rubocop"
+gem "test-unit"
