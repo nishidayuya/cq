@@ -1,159 +1,385 @@
 # frozen_string_literal: true
 
-require "fileutils"
+require "json"
+require "pathname"
 require "stringio"
 require "test_helper"
 require "tmpdir"
 
 class Cq::CliTest < Test::Unit::TestCase
+  ID_A = "aaaa1111-0000-4000-8000-000000000001"
+  ID_B = "aaaa2222-0000-4000-8000-000000000002"
+  ID_C = "cccc3333-0000-4000-8000-000000000003"
+
   def setup
-    @tmpdir = Dir.mktmpdir
-    @gemini_dir = Pathname.new(@tmpdir)
-    @chats_dir = @gemini_dir.join("tmp/proj1/chats")
-    FileUtils.mkdir_p(@chats_dir)
-
-    # Session 1 (newer)
-    File.write(
-      @chats_dir.join("s1.json"),
-      JSON.generate(
-        {
-          sessionId: "uuid-1",
-          startTime: "2026-04-18T08:00:00Z",
-          lastUpdated: "2026-04-18T10:00:00Z",
-          projectHash: "proj1-hash",
-          messages: [{type: "user", content: "Msg 1"}],
-        },
-      ),
-    )
-
-    # Session 2 (older)
-    File.write(
-      @chats_dir.join("s2.json"),
-      JSON.generate(
-        {
-          sessionId: "uuid-2",
-          startTime: "2026-04-18T08:00:00Z",
-          lastUpdated: "2026-04-18T09:00:00Z",
-          projectHash: "proj1-hash",
-          messages: [{type: "user", content: "Msg 2"}],
-        },
-      ),
-    )
-
-    @original_stdout = $stdout
-    $stdout = StringIO.new
+    @config_path = Pathname(Dir.mktmpdir)
   end
 
   def teardown
-    $stdout = @original_stdout
-    FileUtils.remove_entry(@tmpdir)
+    @config_path.rmtree
   end
 
-  def test_gemini_list_sorts_by_last_updated_by_default
-    Cq::Cli.start(%w[gemini list], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    assert_equal("uuid-1", output.first)
-    assert_equal("uuid-2", output[1])
-  end
+  def test_list_shows_sessions_from_the_most_recently_updated
+    write_three_sessions
 
-  def test_gemini_list_no_sort_with_f_option
-    # Glob order is not guaranteed, but usually it's alphabetical or inode order.
-    # In this test, s1.json and s2.json might come in any order if -f is specified.
-    Cq::Cli.start(["gemini", "list", "-f"], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    assert_equal(2, output.size)
-    assert(output.include?("uuid-1"))
-    assert(output.include?("uuid-2"))
-  end
-
-  def test_gemini_list_long_format
-    Cq::Cli.start(["gemini", "-l", "list"], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    # Format: UUID | lastUpdated | startTime | Path | Title
-    assert_match(/uuid-1 \| .* \| .* \| Unknown \| Msg 1/, output.first)
-  end
-
-  def test_gemini_show_default
-    # Add a more complex session for testing show
-    complex_data = {
-      sessionId: "uuid-complex",
-      startTime: "2026-04-18T08:00:00Z",
-      lastUpdated: "2026-04-18T10:00:00Z",
-      projectHash: "proj1-hash",
-      messages: [
-        {type: "user", content: "How to use?"},
-        {
-          type: "gemini",
-          thoughts: [{description: "Need to explain."}],
-          content: "Use like this.",
-          toolCalls: [
-            {
-              name: "ls",
-              args: {dir: "."},
-              result: [{functionResponse: {response: {output: "file1"}}}],
-            },
-          ],
-        },
+    assert_equal(
+      [
+        0,
+        "#{ID_B}\t2026-01-03 09:00\tHello B\n" \
+        "#{ID_C}\t2026-01-02 09:00\tHello C\n" \
+        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n",
+        "",
       ],
-    }
-    File.write(@chats_dir.join("complex.json"), JSON.generate(complex_data))
-
-    $stdout = StringIO.new # reset
-    Cq::Cli.start(%w[gemini show uuid-complex], gemini_dir: @gemini_dir)
-    output = $stdout.string
-    assert_match(/# Session: uuid-complex/, output)
-    assert_match(/### User\nHow to use\?/, output)
-    assert_match(/### Model\n\nUse like this\./, output)
-    assert_no_match(/> \*\*Thought:\*\*/, output)
-    assert_no_match(/#### 🛠 Tool Call/, output)
+      cq("list"),
+    )
   end
 
-  def test_gemini_show_verbose
-    complex_data = {
-      sessionId: "uuid-verbose",
-      startTime: "2026-04-18T08:00:00Z",
-      lastUpdated: "2026-04-18T10:00:00Z",
-      projectHash: "proj1-hash",
-      messages: [
-        {
-          type: "gemini",
-          thoughts: [{description: "Need to explain."}],
-          content: "Use like this.",
-          toolCalls: [
-            {
-              name: "ls",
-              args: {dir: "."},
-              result: [{functionResponse: {response: {output: "file1"}}}],
-            },
-          ],
-        },
+  def test_ls_is_an_alias_of_list
+    write_three_sessions
+
+    assert_equal(cq("list"), cq("ls"))
+  end
+
+  def test_list_l_shows_also_start_time_and_project_path
+    write_conversation_session
+
+    assert_equal(
+      [0, "#{ID_A}\t2026-01-01 09:05\t2026-01-01 09:00\t/work/proj\tHello Claude\n", ""],
+      cq("list", "-l"),
+    )
+  end
+
+  def test_list_shows_nothing_without_sessions
+    assert_equal([0, "", ""], cq("list"))
+  end
+
+  def test_list_ignores_empty_files_and_subagents_and_broken_lines
+    write_conversation_session
+    (@config_path / "projects/-work-proj/#{ID_B}.jsonl").write("")
+    subagent_path = @config_path / "projects/-work-proj/#{ID_A}/subagents/agent-1.jsonl"
+    subagent_path.dirname.mkpath
+    subagent_path.write("#{JSON.generate(user('Hello subagent', at: '2026-01-05T00:00:00Z'))}\n")
+    (@config_path / "projects/-work-proj/#{ID_A}.jsonl").write("{broken\n[1]\n", mode: "a")
+
+    assert_equal([0, "#{ID_A}\t2026-01-01 09:05\tHello Claude\n", ""], cq("list"))
+  end
+
+  def test_list_uses_the_last_custom_title
+    write_session(
+      ID_A,
+      [
+        user("Hello", at: "2026-01-01T00:00:00Z"),
+        {type: "custom-title", customTitle: "First title", sessionId: ID_A},
+        {type: "custom-title", customTitle: "Second title", sessionId: ID_A},
       ],
-    }
-    File.write(@chats_dir.join("verbose.json"), JSON.generate(complex_data))
+    )
 
-    $stdout = StringIO.new # reset
-    Cq::Cli.start(%w[gemini -v show uuid-verbose], gemini_dir: @gemini_dir)
-    output = $stdout.string
-    assert_match(/> \*\*Thought:\*\* Need to explain\./, output)
-    assert_match(/#### 🛠 Tool Call: `ls`/, output)
-    assert_match(/file1/, output)
+    assert_equal([0, "#{ID_A}\t2026-01-01 09:00\tSecond title\n", ""], cq("list"))
   end
 
-  def test_gemini_grep
-    Cq::Cli.start(["gemini", "grep", "Msg 1"], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    assert_match(/uuid-1: Msg 1/, output.first)
+  def test_list_shows_no_title_without_user_utterances
+    write_session(
+      ID_A,
+      [
+        user("Meta", at: "2026-01-01T00:00:00Z", isMeta: true),
+        user([{type: "tool_result", tool_use_id: "t1", content: "result"}], at: "2026-01-01T00:01:00Z"),
+      ],
+    )
+
+    assert_equal([0, "#{ID_A}\t2026-01-01 09:01\t(no title)\n", ""], cq("list"))
   end
 
-  def test_gemini_grep_uuid_only
-    Cq::Cli.start(["gemini", "-l", "grep", "Msg 2"], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    assert_equal("uuid-2", output.first)
+  def test_show_shows_utterances
+    write_conversation_session
+
+    assert_equal(
+      [
+        0,
+        <<~MARKDOWN,
+          # Session: #{ID_A}
+
+          - **Title:** Hello Claude
+          - **Project Path:** /work/proj
+          - **Started:** 2026-01-01 09:00
+          - **Last Updated:** 2026-01-01 09:05
+
+          ---
+
+          ## User
+
+          Hello Claude
+          second line
+
+          ## Assistant
+
+          Hi there
+
+          Done.
+
+          Anything else?
+        MARKDOWN
+        "",
+      ],
+      cq("show", ID_A),
+    )
   end
 
-  def test_gemini_g_alias
-    Cq::Cli.start(%w[g list], gemini_dir: @gemini_dir)
-    output = $stdout.string.split("\n")
-    assert_equal("uuid-1", output.first)
+  def test_show_v_shows_also_details
+    write_conversation_session
+
+    status, stdout, stderr = cq("show", "-v", ID_A)
+
+    assert_equal([0, ""], [status, stderr])
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ## User (meta)
+
+      Meta note
+
+      ## User
+
+      Hello Claude
+      second line
+
+      ## Assistant
+
+      > **Thinking:** Let me think
+      >
+      > hard
+
+      Hi there
+
+      ### Tool Call: Bash
+
+      ```json
+      {
+        "command": "ls"
+      }
+      ```
+
+      ### Tool Result
+
+      ```
+      a.txt
+      ```
+
+      ## Assistant
+
+      Done.
+
+      Anything else?
+    MARKDOWN
+  end
+
+  def test_show_v_uses_a_fence_longer_than_backticks_in_the_content
+    write_session(
+      ID_A,
+      [user([{type: "tool_result", tool_use_id: "t1", content: "```ruby\np 1\n```"}], at: "2026-01-01T00:00:00Z")],
+    )
+
+    _status, stdout, _stderr = cq("show", "-v", ID_A)
+
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ### Tool Result
+
+      ````
+      ```ruby
+      p 1
+      ```
+      ````
+    MARKDOWN
+  end
+
+  def test_show_accepts_a_prefix_of_id
+    write_three_sessions
+
+    status, stdout, stderr = cq("show", "cccc")
+
+    assert_equal([0, ""], [status, stderr])
+    assert_equal("# Session: #{ID_C}\n", stdout.lines.first)
+  end
+
+  def test_show_fails_for_unknown_id
+    write_three_sessions
+
+    assert_equal([2, "", "cq: session not found: dddd\n"], cq("show", "dddd"))
+  end
+
+  def test_show_fails_for_ambiguous_id
+    write_three_sessions
+
+    assert_equal(
+      [
+        2,
+        "",
+        "cq: ambiguous session ID: aaaa\n" \
+        "#{ID_B}\t2026-01-03 09:00\tHello B\n" \
+        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n",
+      ],
+      cq("show", "aaaa"),
+    )
+  end
+
+  def test_show_fails_for_empty_id
+    write_three_sessions
+
+    assert_equal([2, "", "cq: empty session ID\n"], cq("show", ""))
+  end
+
+  def test_grep_shows_matched_lines_of_utterances
+    write_three_sessions
+
+    assert_equal(
+      [
+        0,
+        "#{ID_B}:Hello B\n" \
+        "#{ID_C}:Hello C\n" \
+        "#{ID_A}:Hello Claude\n",
+        "",
+      ],
+      cq("grep", "Hello"),
+    )
+  end
+
+  def test_grep_searches_neither_thinkings_nor_tools_nor_meta_utterances
+    write_conversation_session
+
+    assert_equal([1, "", ""], cq("grep", "think|\\bls\\b|a\\.txt|Meta"))
+  end
+
+  def test_grep_l_shows_only_ids
+    write_conversation_session
+
+    assert_equal([0, "#{ID_A}\n", ""], cq("grep", "-l", "e"))
+  end
+
+  def test_grep_distinguishes_case_by_default
+    write_conversation_session
+
+    assert_equal([1, "", ""], cq("grep", "hello"))
+  end
+
+  def test_grep_i_ignores_case
+    write_conversation_session
+
+    assert_equal([0, "#{ID_A}:Hello Claude\n", ""], cq("grep", "-i", "hello"))
+  end
+
+  def test_grep_searches_only_specified_sessions
+    write_three_sessions
+
+    assert_equal(
+      [
+        0,
+        "#{ID_C}:Hello C\n" \
+        "#{ID_A}:Hello Claude\n",
+        "",
+      ],
+      cq("grep", "Hello", "aaaa1", ID_C, ID_A),
+    )
+  end
+
+  def test_grep_fails_for_unknown_id_without_searching
+    write_three_sessions
+
+    assert_equal([2, "", "cq: session not found: dddd\n"], cq("grep", "Hello", ID_A, "dddd"))
+  end
+
+  def test_grep_fails_for_invalid_pattern
+    write_three_sessions
+
+    status, stdout, stderr = cq("grep", "(")
+
+    assert_equal([2, ""], [status, stdout])
+    assert_match(/\Acq: invalid pattern: /, stderr)
+  end
+
+  def test_help_shows_usage
+    status, stdout, stderr = cq("--help")
+
+    assert_equal([0, ""], [status, stderr])
+    assert_match(/\AUsage: cq COMMAND/, stdout)
+  end
+
+  def test_command_help_shows_usage_of_the_command
+    status, stdout, stderr = cq("grep", "--help")
+
+    assert_equal([0, ""], [status, stderr])
+    assert_match(/\AUsage: cq grep \[-l\] \[-i\] PATTERN \[ID\.\.\.\]\n/, stdout)
+  end
+
+  def test_version_shows_version
+    assert_equal([0, "#{Cq::VERSION}\n", ""], cq("--version"))
+  end
+
+  data(
+    "missing command" => [[], "cq: missing command\nUsage: cq COMMAND"],
+    "unknown command" => [%w[gemini], "cq: unknown command: gemini\nUsage: cq COMMAND"],
+    "unknown option" => [%w[list -f], "cq: invalid option: -f\nUsage: cq list [-l]"],
+    "option before command" => [%w[-l list], "cq: unknown command: -l\nUsage: cq COMMAND"],
+    "extra argument" => [%w[list extra], "cq: wrong number of arguments\nUsage: cq list [-l]"],
+    "missing argument" => [%w[show], "cq: wrong number of arguments\nUsage: cq show [-v] ID"],
+  )
+  def test_usage_error(data)
+    args, expected_stderr_head = data
+
+    status, stdout, stderr = cq(*args)
+
+    assert_equal([2, ""], [status, stdout])
+    assert_equal(expected_stderr_head, stderr[0, expected_stderr_head.size])
+  end
+
+  private
+
+  def cq(*args)
+    stdout = StringIO.new
+    stderr = StringIO.new
+    status = Cq::Cli.new(stdout:, stderr:, env: {"CLAUDE_CONFIG_DIR" => @config_path.to_s}).run(args)
+    [status, stdout.string, stderr.string]
+  end
+
+  def write_session(id, records)
+    path = @config_path / "projects/-work-proj/#{id}.jsonl"
+    path.dirname.mkpath
+    path.open("w") do |file|
+      records.each do |record|
+        file.puts(JSON.generate(record))
+      end
+    end
+  end
+
+  def write_three_sessions
+    write_conversation_session
+    write_session(ID_B, [user("Hello B", at: "2026-01-03T00:00:00Z")])
+    write_session(ID_C, [user("Hello C", at: "2026-01-02T00:00:00Z")])
+  end
+
+  def write_conversation_session
+    write_session(
+      ID_A,
+      [
+        {type: "permission-mode", permissionMode: "default", sessionId: ID_A},
+        user("Meta note", at: "2026-01-01T00:00:00.000Z", isMeta: true),
+        user("\nHello Claude\nsecond line", at: "2026-01-01T00:00:01.000Z"),
+        assistant(
+          [{type: "thinking", thinking: "Let me think\n\nhard"}, {type: "text", text: "Hi there"}],
+          at: "2026-01-01T00:01:00.000Z",
+        ),
+        assistant(
+          [{type: "tool_use", id: "t1", name: "Bash", input: {command: "ls"}}],
+          at: "2026-01-01T00:02:00.000Z",
+        ),
+        user([{type: "tool_result", tool_use_id: "t1", content: "a.txt"}], at: "2026-01-01T00:03:00.000Z"),
+        assistant([{type: "text", text: "Done."}], at: "2026-01-01T00:04:00.000Z"),
+        assistant([{type: "text", text: "Anything else?"}], at: "2026-01-01T00:05:00.000Z"),
+      ],
+    )
+  end
+
+  def user(content, at:, **attributes)
+    {type: "user", timestamp: at, cwd: "/work/proj", message: {role: "user", content:}, **attributes}
+  end
+
+  def assistant(content, at:)
+    {type: "assistant", timestamp: at, cwd: "/work/proj", message: {role: "assistant", content:}}
   end
 end

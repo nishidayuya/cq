@@ -1,139 +1,170 @@
 # frozen_string_literal: true
 
 require "optparse"
+require "pathname"
 
-# Command line interface for Cq
+# Command line interface of cq
 class Cq::Cli
-  class << self
-    # Start the CLI
-    def start(args, gemini_dir: nil)
-      new(gemini_dir:).start(args)
+  USAGE = <<~USAGE
+    Usage: cq COMMAND [OPTIONS] [ARGUMENTS]
+
+    Commands:
+        list, ls [-l]                    List sessions
+        show [-v] ID                     Show a session in Markdown
+        grep [-l] [-i] PATTERN [ID...]   Search utterances of sessions
+
+    Options:
+        -h, --help                       Show this help
+            --version                    Show the version
+  USAGE
+  EXIT_STATUS_SUCCESS = 0
+  EXIT_STATUS_NO_MATCH = 1
+  EXIT_STATUS_ERROR = 2
+
+  # Error of command line usage
+  class UsageError < Cq::Error
+    attr_reader :usage
+
+    def initialize(message, usage)
+      super(message)
+      @usage = usage
     end
   end
 
-  # Initialize the CLI
-  def initialize(gemini_dir: nil)
-    @gemini_dir = gemini_dir
-    @options = {}
+  def initialize(stdout: $stdout, stderr: $stderr, env: ENV)
+    @stdout = stdout
+    @stderr = stderr
+    @env = env
   end
 
-  # Process the arguments and start the command execution
-  def start(args)
-    subcommand = args.shift
-    case subcommand
-    when "gemini", "g"
-      handle_gemini(args)
-    when "claudecode", "cc"
-      handle_claudecode(args)
-    else
-      puts("Unknown subcommand: #{subcommand}") if subcommand
-      puts("Usage: cq [gemini|g|claudecode|cc] [list|ls|show|grep]")
+  # Runs a command and returns its exit status.
+  def run(argv)
+    catch(:exit) do
+      dispatch(argv.map { |arg| arg.dup.force_encoding(Encoding::UTF_8) })
     end
+  rescue UsageError => e
+    @stderr.puts("cq: #{e.message}", e.usage)
+    EXIT_STATUS_ERROR
+  rescue Cq::Error => e
+    @stderr.puts("cq: #{e.message}")
+    EXIT_STATUS_ERROR
+  rescue Errno::EPIPE
+    EXIT_STATUS_SUCCESS
   end
 
   private
 
-  def handle_gemini(args)
-    @gemini_dir ||= nil
-    parse_options(args, "gemini")
-
-    scanner = Cq::Gemini::HistoryScanner.new(gemini_dir: @gemini_dir)
-    execute_action(args, scanner)
-  end
-
-  def handle_claudecode(args)
-    @claude_dir ||= nil
-    parse_options(args, "claudecode")
-
-    scanner = Cq::Claudecode::HistoryScanner.new(claude_dir: @claude_dir)
-    execute_action(args, scanner)
-  end
-
-  def parse_options(args, command_name)
-    parser =
-      OptionParser.new do |opts|
-        opts.banner = "Usage: cq #{command_name} [command] [options]"
-        opts.on("-l", "Long format / UUID only for grep") do
-          @options[:long] = true
-        end
-        opts.on("-f", "Do not sort") do
-          @options[:no_sort] = true
-        end
-        opts.on("-v", "Verbose output") { @options[:verbose] = true }
-      end
-
-    begin
-      parser.parse!(args)
-    rescue OptionParser::InvalidOption => e
-      warn(e.message)
-      exit(1)
-    end
-  end
-
-  def execute_action(args, scanner)
-    action = args.shift
-    case action
+  def dispatch(args)
+    command = args.shift
+    case command
     when "list", "ls"
-      execute_list(scanner)
+      list(args)
     when "show"
-      execute_show(scanner, args.shift)
+      show(args)
     when "grep"
-      execute_grep(scanner, args.shift)
+      grep(args)
+    when "-h", "--help"
+      @stdout.puts(USAGE)
+      EXIT_STATUS_SUCCESS
+    when "--version"
+      @stdout.puts(Cq::VERSION)
+      EXIT_STATUS_SUCCESS
+    when nil
+      raise(UsageError.new("missing command", USAGE))
     else
-      puts("Unknown action: #{action}")
+      raise(UsageError.new("unknown command: #{command}", USAGE))
     end
   end
 
-  def execute_list(scanner)
-    sessions = scanner.sessions
-    sessions = sessions.sort_by(&:last_updated).reverse unless @options[:no_sort]
-
-    if @options[:long]
-      print_long_list(sessions, scanner)
-    else
-      sessions.each { |s| puts(s.session_id) }
+  def list(args)
+    options = parse_options(
+      args,
+      "Usage: cq list [-l]",
+      {"-l" => "Show also the start time and the project path"},
+      0..0,
+    )
+    history.sessions.each do |session|
+      @stdout.puts(options.include?("-l") ? session.long_summary_line : session.summary_line)
     end
+    EXIT_STATUS_SUCCESS
   end
 
-  def print_long_list(sessions, scanner)
-    sessions.each do |s|
-      path = scanner.project_path(s)
-      puts("#{s.session_id} | #{s.last_updated} | #{s.start_time} | #{path} | #{s.title}")
-    end
+  def show(args)
+    options = parse_options(
+      args,
+      "Usage: cq show [-v] ID",
+      {"-v" => "Show also thinkings, tool calls, tool results and meta utterances"},
+      1..1,
+    )
+    session = history.find(args.first)
+    @stdout.print(Cq::Markdown.new(session, verbose: options.include?("-v")))
+    EXIT_STATUS_SUCCESS
   end
 
-  def execute_show(scanner, id)
-    if id.nil?
-      puts("Usage: cq show UUID")
-      return
-    end
+  def grep(args)
+    options = parse_options(
+      args,
+      "Usage: cq grep [-l] [-i] PATTERN [ID...]",
+      {"-l" => "Show only IDs of matched sessions", "-i" => "Ignore case"},
+      1..,
+    )
+    pattern, *ids = args
+    regexp = compile(pattern, ignore_case: options.include?("-i"))
+    exit_status = EXIT_STATUS_NO_MATCH
+    target_sessions(ids).each do |session|
+      lines = session.utterance_lines.grep(regexp)
+      next if lines.empty?
 
-    session = scanner.find_by_id(id)
-    if session
-      puts(session.to_markdown(project_path: scanner.project_path(session), verbose: @options[:verbose]))
-    else
-      puts("Session not found: #{id}")
+      exit_status = EXIT_STATUS_SUCCESS
+      @stdout.puts(options.include?("-l") ? session.id : lines.map { |line| "#{session.id}:#{line}" })
     end
+    exit_status
   end
 
-  def execute_grep(scanner, phrase)
-    if phrase.nil?
-      puts("Usage: cq grep PHRASE")
-      return
+  def parse_options(args, banner, flags, arity)
+    options = Set.new
+    parser = OptionParser.new(banner)
+    # Remove predefined options because they write to $stdout and exit.
+    parser.base.long.clear
+    parser.base.short.clear
+    flags.each do |flag, description|
+      parser.on(flag, description) { options << flag }
     end
-
-    sessions = scanner.sessions
-    sessions = sessions.sort_by(&:last_updated).reverse unless @options[:no_sort]
-
-    sessions.each do |s|
-      if @options[:long]
-        puts(s.session_id) if s.match?(phrase)
-      else
-        lines = s.matching_lines(phrase)
-        lines.each do |line|
-          puts("#{s.session_id}: #{line}")
-        end
-      end
+    parser.on("-h", "--help", "Show this help") do
+      @stdout.puts(parser.help)
+      throw(:exit, EXIT_STATUS_SUCCESS)
     end
+    parser.parse!(args)
+    raise(UsageError.new("wrong number of arguments", parser.help)) if !arity.cover?(args.size)
+
+    options
+  rescue OptionParser::ParseError => e
+    raise(UsageError.new(e.message, parser.help))
+  end
+
+  def compile(pattern, ignore_case:)
+    raise(Cq::Error, "invalid pattern: #{pattern.scrub}") if !pattern.valid_encoding?
+
+    Regexp.new(pattern, ignore_case ? Regexp::IGNORECASE : nil)
+  rescue RegexpError => e
+    raise(Cq::Error, "invalid pattern: #{e.message}")
+  end
+
+  def target_sessions(ids)
+    return history.sessions if ids.empty?
+
+    specified_sessions = ids.map { |id| history.find(id) }
+    history.sessions.select { |session| specified_sessions.include?(session) }
+  end
+
+  def history
+    @history ||= Cq::History.new(config_path, stderr: @stderr)
+  end
+
+  def config_path
+    s_config_path = @env["CLAUDE_CONFIG_DIR"]
+    return Pathname(Dir.home) / ".claude" if s_config_path.nil? || s_config_path.empty?
+
+    Pathname(s_config_path)
   end
 end

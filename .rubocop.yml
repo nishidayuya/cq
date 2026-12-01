@@ -18,6 +18,9 @@ Style/InlineComment:
   Enabled: false
 Style/MissingElse:
   Enabled: false
+# JSON records and environment variables have string keys.
+Style/StringHashKeys:
+  Enabled: false
 
 Bundler/GemVersion:
   Enabled: true
