@@ -101,10 +101,10 @@ cq grep [-l] [-i] PATTERN [ID...]
 ```markdown
 # Session: 851394d9-d9d5-4511-bb66-53cf9403ac46
 
-- **Title:** Tmuxウィンドウタイトル変更テスト
-- **Project Path:** /workspaces/cq
-- **Started:** 2026-11-17 09:58
-- **Last Updated:** 2026-11-17 10:23
+- Title: Tmuxウィンドウタイトル変更テスト
+- Project Path: /workspaces/cq
+- Started: 2026-11-17 09:58
+- Last Updated: 2026-11-17 10:23
 
 ---
 

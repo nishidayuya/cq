@@ -113,10 +113,10 @@ class Cq::CliTest < Test::Unit::TestCase
         <<~MARKDOWN,
           # Session: #{ID_A}
 
-          - **Title:** Hello Claude
-          - **Project Path:** /work/proj
-          - **Started:** 2026-01-01 09:00
-          - **Last Updated:** 2026-01-01 09:05
+          - Title: Hello Claude
+          - Project Path: /work/proj
+          - Started: 2026-01-01 09:00
+          - Last Updated: 2026-01-01 09:05
 
           ---
 
