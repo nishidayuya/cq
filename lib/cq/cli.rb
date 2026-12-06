@@ -77,14 +77,9 @@ class Cq::Cli
   end
 
   def list(args)
-    options = parse_options(
-      args,
-      "Usage: cq list [-l]",
-      {"-l" => "Show also the start time and the project path"},
-      0..0,
-    )
+    options = parse_options(args, "Usage: cq list [-l]", {l: "Show also the start time and the project path"}, 0..0)
     history.sessions.each do |session|
-      @stdout.puts(options.include?("-l") ? session.long_summary_line : session.summary_line)
+      @stdout.puts(options.include?(:l) ? session.long_summary_line : session.summary_line)
     end
     EXIT_STATUS_SUCCESS
   end
@@ -93,11 +88,11 @@ class Cq::Cli
     options = parse_options(
       args,
       "Usage: cq show [-v] ID",
-      {"-v" => "Show also thinkings, tool calls, tool results and meta utterances"},
+      {v: "Show also thinkings, tool calls, tool results and meta utterances"},
       1..1,
     )
     session = history.find(args.first)
-    @stdout.print(Cq::Markdown.new(session, verbose: options.include?("-v")))
+    @stdout.print(Cq::Markdown.new(session, verbose: options.include?(:v)))
     EXIT_STATUS_SUCCESS
   end
 
@@ -105,18 +100,18 @@ class Cq::Cli
     options = parse_options(
       args,
       "Usage: cq grep [-l] [-i] PATTERN [ID...]",
-      {"-l" => "Show only IDs of matched sessions", "-i" => "Ignore case"},
+      {l: "Show only IDs of matched sessions", i: "Ignore case"},
       1..,
     )
     pattern, *ids = args
-    regexp = compile(pattern, ignore_case: options.include?("-i"))
+    regexp = compile(pattern, ignore_case: options.include?(:i))
     exit_status = EXIT_STATUS_NO_MATCH
     target_sessions(ids).each do |session|
       lines = session.utterance_lines.grep(regexp)
       next if lines.empty?
 
       exit_status = EXIT_STATUS_SUCCESS
-      @stdout.puts(options.include?("-l") ? session.id : lines.map { |line| "#{session.id}:#{line}" })
+      @stdout.puts(options.include?(:l) ? session.id : lines.map { |line| "#{session.id}:#{line}" })
     end
     exit_status
   end
@@ -128,7 +123,7 @@ class Cq::Cli
     parser.base.long.clear
     parser.base.short.clear
     flags.each do |flag, description|
-      parser.on(flag, description) { options << flag }
+      parser.on("-#{flag}", description) { options << flag }
     end
     parser.on("-h", "--help", "Show this help") do
       @stdout.puts(parser.help)

@@ -25,6 +25,8 @@ Cq::Entry =
       private
 
       def from_user(content, kind)
+        return [text_entry(kind, content)].compact if content.is_a?(String)
+
         elements(content).filter_map { |element|
           case element["type"]
           when "text"
@@ -36,6 +38,8 @@ Cq::Entry =
       end
 
       def from_assistant(content)
+        return [text_entry(:assistant, content)].compact if content.is_a?(String)
+
         elements(content).filter_map { |element|
           case element["type"]
           when "text"
@@ -49,7 +53,6 @@ Cq::Entry =
       end
 
       def elements(content)
-        return [{"type" => "text", "text" => content}] if content.is_a?(String)
         return [] if !content.is_a?(Array)
 
         content.grep(Hash)
@@ -62,6 +65,8 @@ Cq::Entry =
       end
 
       def result_text(content)
+        return content if content.is_a?(String)
+
         elements(content).map { |element|
           element["type"] == "text" ? element["text"].to_s : "[#{element['type']}]"
         }.join("\n")

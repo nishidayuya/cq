@@ -311,14 +311,12 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_equal([0, "#{Cq::VERSION}\n", ""], cq("--version"))
   end
 
-  data(
-    "missing command" => [[], "cq: missing command\nUsage: cq COMMAND"],
-    "unknown command" => [%w[gemini], "cq: unknown command: gemini\nUsage: cq COMMAND"],
-    "unknown option" => [%w[list -f], "cq: invalid option: -f\nUsage: cq list [-l]"],
-    "option before command" => [%w[-l list], "cq: unknown command: -l\nUsage: cq COMMAND"],
-    "extra argument" => [%w[list extra], "cq: wrong number of arguments\nUsage: cq list [-l]"],
-    "missing argument" => [%w[show], "cq: wrong number of arguments\nUsage: cq show [-v] ID"],
-  )
+  data("missing command", [[], "cq: missing command\nUsage: cq COMMAND"])
+  data("unknown command", [%w[gemini], "cq: unknown command: gemini\nUsage: cq COMMAND"])
+  data("unknown option", [%w[list -f], "cq: invalid option: -f\nUsage: cq list [-l]"])
+  data("option before command", [%w[-l list], "cq: unknown command: -l\nUsage: cq COMMAND"])
+  data("extra argument", [%w[list extra], "cq: wrong number of arguments\nUsage: cq list [-l]"])
+  data("missing argument", [%w[show], "cq: wrong number of arguments\nUsage: cq show [-v] ID"])
   def test_usage_error(data)
     args, expected_stderr_head = data
 
@@ -333,7 +331,8 @@ class Cq::CliTest < Test::Unit::TestCase
   def cq(*args)
     stdout = StringIO.new
     stderr = StringIO.new
-    status = Cq::Cli.new(stdout:, stderr:, env: {"CLAUDE_CONFIG_DIR" => @config_path.to_s}).run(args)
+    env = {"CLAUDE_CONFIG_DIR" => @config_path.to_s} # rubocop:disable Style/StringHashKeys -- like ENV
+    status = Cq::Cli.new(stdout:, stderr:, env:).run(args)
     [status, stdout.string, stderr.string]
   end
 
