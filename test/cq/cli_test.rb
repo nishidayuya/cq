@@ -250,6 +250,24 @@ class Cq::CliTest < Test::Unit::TestCase
     MARKDOWN
   end
 
+  def test_show_v_shifts_headings_in_thinkings_to_start_from_level3
+    write_session(
+      ID_A,
+      [assistant([{type: "thinking", thinking: "Plan:\n\n# Steps\n## Step 1"}], at: "2026-01-01T00:00:00Z")],
+    )
+
+    _status, stdout, _stderr = cq("show", "-v", ID_A)
+
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ## Assistant
+
+      > **Thinking:** Plan:
+      >
+      > ### Steps
+      > #### Step 1
+    MARKDOWN
+  end
+
   def test_show_v_shows_tags_around_pasted_texts
     write_pasted_session
 

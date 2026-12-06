@@ -52,7 +52,7 @@ class Cq::Markdown
   def blocks(entry)
     case entry.kind
     when :thinking
-      ["**Thinking:** #{entry.text}".gsub(/^/, "> ").gsub(/[ \t]+$/, "")]
+      ["**Thinking:** #{shift_headings(entry.text)}".gsub(/^/, "> ").gsub(/[ \t]+$/, "")]
     when :tool_call
       ["### Tool Call: #{entry.tool_name}", fenced(entry.text, "json")]
     when :tool_result
