@@ -7,12 +7,13 @@ class Cq::History
     @stderr = stderr
   end
 
-  # Returns sessions, the most recently updated first.
+  # Returns sessions, the least recently updated first. Sessions updated at the
+  # same time are sorted by their IDs.
   def sessions
     @sessions ||=
       @config_path.glob("projects/*/*.jsonl").select(&:file?).
         filter_map { |path| load(path) }.
-        sort { |a, b| [b.updated_at, a.id] <=> [a.updated_at, b.id] }
+        sort_by { |session| [session.updated_at, session.id] }
   end
 
   # Finds a session by its ID or a prefix of its ID.
@@ -24,9 +25,7 @@ class Cq::History
 
     matches = sessions.select { |session| session.id.start_with?(id) }
     raise(Cq::Error, "session not found: #{id}") if matches.empty?
-    if matches.size > 1
-      raise(Cq::Error, ["ambiguous session ID: #{id}", *matches.reverse.map(&:summary_line)].join("\n"))
-    end
+    raise(Cq::Error, ["ambiguous session ID: #{id}", *matches.map(&:summary_line)].join("\n")) if matches.size > 1
 
     matches.first
   end

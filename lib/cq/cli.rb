@@ -78,7 +78,7 @@ class Cq::Cli
 
   def list(args)
     options = parse_options(args, "Usage: cq list [-l]", {l: "Show also the start time and the project path"}, 0..0)
-    history.sessions.reverse_each do |session|
+    history.sessions.each do |session|
       @stdout.puts(options.include?(:l) ? session.long_summary_line : session.summary_line)
     end
     EXIT_STATUS_SUCCESS
@@ -146,10 +146,10 @@ class Cq::Cli
   end
 
   def target_sessions(ids)
-    return history.sessions.reverse if ids.empty?
+    return history.sessions if ids.empty?
 
     specified_sessions = ids.map { |id| history.find(id) }
-    history.sessions.reverse.select { |session| specified_sessions.include?(session) }
+    history.sessions.select { |session| specified_sessions.include?(session) }
   end
 
   def history

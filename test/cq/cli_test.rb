@@ -34,6 +34,21 @@ class Cq::CliTest < Test::Unit::TestCase
     )
   end
 
+  def test_list_sorts_sessions_updated_at_the_same_time_by_id
+    write_session(ID_C, [user("Hello C", at: "2026-01-01T00:00:00Z")])
+    write_session(ID_A, [user("Hello A", at: "2026-01-01T00:00:00Z")])
+
+    assert_equal(
+      [
+        0,
+        "#{ID_A}\t2026-01-01 09:00\tHello A\n" \
+        "#{ID_C}\t2026-01-01 09:00\tHello C\n",
+        "",
+      ],
+      cq("list"),
+    )
+  end
+
   def test_ls_is_an_alias_of_list
     write_three_sessions
 
