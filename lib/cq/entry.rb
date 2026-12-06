@@ -81,4 +81,12 @@ Cq::Entry =
     def utterance?
       %i[user assistant].include?(kind)
     end
+
+    # Returns the entry without lines of tags around pasted texts, and line
+    # breaks around the tags, if this is what a user said.
+    def without_paste_tags
+      return self if kind != :user
+
+      with(text: text.gsub(%r{\n*^</?pasted_content id="[^"\n]*">$\n*}, "\n").strip)
+    end
   }

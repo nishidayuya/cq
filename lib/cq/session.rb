@@ -61,7 +61,7 @@ class Cq::Session
     all_entries = to_enum(:each_record).flat_map { |record| Cq::Entry.from_record(record) }
     return all_entries if verbose
 
-    all_entries.select(&:utterance?)
+    all_entries.select(&:utterance?).map(&:without_paste_tags)
   end
 
   # Returns lines of utterances.
@@ -73,7 +73,7 @@ class Cq::Session
 
   def first_user_line(record)
     user_entry = Cq::Entry.from_record(record).find { |entry| entry.kind == :user }
-    first_line(user_entry&.text)
+    first_line(user_entry&.without_paste_tags&.text)
   end
 
   def each_record

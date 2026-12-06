@@ -204,6 +204,46 @@ class Cq::CliTest < Test::Unit::TestCase
     MARKDOWN
   end
 
+  def test_list_and_show_and_grep_remove_tags_around_pasted_texts
+    write_pasted_session
+
+    assert_equal([0, "#{ID_A}\t2026-01-01 09:00\tPasted title\n", ""], cq("list"))
+    _status, stdout, _stderr = cq("show", ID_A)
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ## User
+
+      Pasted title
+      pasted body
+
+      See below:
+      Pasted again
+    MARKDOWN
+    assert_equal([1, "", ""], cq("grep", "pasted_content"))
+  end
+
+  def test_show_v_shows_tags_around_pasted_texts
+    write_pasted_session
+
+    _status, stdout, _stderr = cq("show", "-v", ID_A)
+
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ## User
+
+      <pasted_content id="ab12">
+      Pasted title
+      pasted body
+      </pasted_content id="ab12">
+
+      See below:
+
+
+
+      <pasted_content id="cd34">
+      Pasted again
+      </pasted_content id="cd34">
+    MARKDOWN
+  end
+
   def test_show_accepts_a_prefix_of_id
     write_three_sessions
 
@@ -385,6 +425,22 @@ class Cq::CliTest < Test::Unit::TestCase
         user([{type: "tool_result", tool_use_id: "t1", content: "a.txt"}], at: "2026-01-01T00:03:00.000Z"),
         assistant([{type: "text", text: "Done."}], at: "2026-01-01T00:04:00.000Z"),
         assistant([{type: "text", text: "Anything else?"}], at: "2026-01-01T00:05:00.000Z"),
+      ],
+    )
+  end
+
+  def write_pasted_session
+    write_session(
+      ID_A,
+      [
+        user(
+          "\n\n<pasted_content id=\"ab12\">\nPasted title\npasted body\n</pasted_content id=\"ab12\">\n",
+          at: "2026-01-01T00:00:00Z",
+        ),
+        user(
+          "See below:\n\n\n\n<pasted_content id=\"cd34\">\nPasted again\n</pasted_content id=\"cd34\">\n",
+          at: "2026-01-01T00:00:00Z",
+        ),
       ],
     )
   end
