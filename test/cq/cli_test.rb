@@ -231,9 +231,9 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_equal(
       [
         0,
-        "#{ID_B}:Hello B\n" \
+        "#{ID_A}:Hello Claude\n" \
         "#{ID_C}:Hello C\n" \
-        "#{ID_A}:Hello Claude\n",
+        "#{ID_B}:Hello B\n",
         "",
       ],
       cq("grep", "Hello"),
@@ -270,8 +270,8 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_equal(
       [
         0,
-        "#{ID_C}:Hello C\n" \
-        "#{ID_A}:Hello Claude\n",
+        "#{ID_A}:Hello Claude\n" \
+        "#{ID_C}:Hello C\n",
         "",
       ],
       cq("grep", "Hello", "aaaa1", ID_C, ID_A),

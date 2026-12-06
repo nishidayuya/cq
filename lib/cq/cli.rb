@@ -146,10 +146,10 @@ class Cq::Cli
   end
 
   def target_sessions(ids)
-    return history.sessions if ids.empty?
+    return history.sessions.reverse if ids.empty?
 
     specified_sessions = ids.map { |id| history.find(id) }
-    history.sessions.select { |session| specified_sessions.include?(session) }
+    history.sessions.reverse.select { |session| specified_sessions.include?(session) }
   end
 
   def history
