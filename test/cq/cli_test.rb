@@ -19,15 +19,15 @@ class Cq::CliTest < Test::Unit::TestCase
     @config_path.rmtree
   end
 
-  def test_list_shows_sessions_from_the_most_recently_updated
+  def test_list_shows_sessions_from_the_least_recently_updated
     write_three_sessions
 
     assert_equal(
       [
         0,
-        "#{ID_B}\t2026-01-03 09:00\tHello B\n" \
+        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n" \
         "#{ID_C}\t2026-01-02 09:00\tHello C\n" \
-        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n",
+        "#{ID_B}\t2026-01-03 09:00\tHello B\n",
         "",
       ],
       cq("list"),
