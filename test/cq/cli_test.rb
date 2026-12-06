@@ -212,8 +212,8 @@ class Cq::CliTest < Test::Unit::TestCase
         2,
         "",
         "cq: ambiguous session ID: aaaa\n" \
-        "#{ID_B}\t2026-01-03 09:00\tHello B\n" \
-        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n",
+        "#{ID_A}\t2026-01-01 09:05\tHello Claude\n" \
+        "#{ID_B}\t2026-01-03 09:00\tHello B\n",
       ],
       cq("show", "aaaa"),
     )

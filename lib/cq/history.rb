@@ -24,7 +24,9 @@ class Cq::History
 
     matches = sessions.select { |session| session.id.start_with?(id) }
     raise(Cq::Error, "session not found: #{id}") if matches.empty?
-    raise(Cq::Error, ["ambiguous session ID: #{id}", *matches.map(&:summary_line)].join("\n")) if matches.size > 1
+    if matches.size > 1
+      raise(Cq::Error, ["ambiguous session ID: #{id}", *matches.reverse.map(&:summary_line)].join("\n"))
+    end
 
     matches.first
   end
