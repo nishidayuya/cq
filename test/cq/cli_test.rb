@@ -221,6 +221,35 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_equal([1, "", ""], cq("grep", "pasted_content"))
   end
 
+  def test_show_shifts_headings_in_utterances_to_start_from_level3
+    write_session(
+      ID_A,
+      [
+        user("## Goal\n### Detail\n# Top\n```\n# not a heading\n```\n#hashtag", at: "2026-01-01T00:00:00Z"),
+        assistant([{type: "text", text: "# Answer\n###### Deep"}], at: "2026-01-01T00:01:00Z"),
+      ],
+    )
+
+    _status, stdout, _stderr = cq("show", ID_A)
+
+    assert_equal(<<~MARKDOWN, stdout.split("---\n\n", 2).last)
+      ## User
+
+      ### Goal
+      #### Detail
+      ### Top
+      ```
+      # not a heading
+      ```
+      #hashtag
+
+      ## Assistant
+
+      ### Answer
+      ###### Deep
+    MARKDOWN
+  end
+
   def test_show_v_shows_tags_around_pasted_texts
     write_pasted_session
 

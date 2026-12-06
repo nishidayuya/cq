@@ -58,8 +58,31 @@ class Cq::Markdown
     when :tool_result
       ["### Tool Result", fenced(entry.text)]
     else
-      [entry.text]
+      [shift_headings(entry.text)]
     end
+  end
+
+  # Shifts ATX headings outside fenced code blocks so that the first one is
+  # level 3, below the "## User" and "## Assistant" headings, keeping the
+  # relative levels of the others between 3 and 6.
+  def shift_headings(text)
+    offset = nil
+    fence = nil
+    text.each_line.map { |line|
+      if fence
+        fence = nil if line.match?(/\A {0,3}#{Regexp.escape(fence)}#{Regexp.escape(fence.chr)}*[ \t]*$/)
+        next line
+      end
+
+      fence = line[/\A {0,3}(`{3,}|~{3,})/, 1]
+      next line if fence
+
+      match = line.match(/\A( {0,3})(\#{1,6})(?=[ \t]|$)/)
+      next line if !match
+
+      offset ||= 3 - match[2].size
+      "#{match[1]}#{"#" * (match[2].size + offset).clamp(3, 6)}#{match.post_match}"
+    }.join
   end
 
   def fenced(text, language = "")
