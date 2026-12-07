@@ -8,11 +8,12 @@ Gem::Specification.new do |spec|
   spec.authors = ["Yuya.Nishida."]
   spec.email = ["yuya@j96.org"]
 
-  spec.summary = "Write a short summary, because RubyGems requires one."
-  spec.description = "Write a longer description or delete this line."
+  spec.summary = "Conversation query: list, show and search conversation histories of Claude Code"
+  spec.description =
+    "cq lists, shows and searches conversation histories of Claude Code across projects. " \
+    "It shows a session in Markdown and searches utterances with a regular expression."
   spec.homepage = "https://github.com/nishidayuya/cq"
   spec.required_ruby_version = ">= 3.2.0"
-  spec.metadata["allowed_push_host"] = "Set to your gem server 'https://example.com'"
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/nishidayuya/cq"
   spec.metadata["rubygems_mfa_required"] = "true"

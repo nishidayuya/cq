@@ -18,6 +18,9 @@ Style/InlineComment:
   Enabled: false
 Style/MissingElse:
   Enabled: false
+Style/DisableCopsWithinSourceCodeDirective:
+  AllowedCops:
+    - Style/StringHashKeys
 
 Bundler/GemVersion:
   Enabled: true

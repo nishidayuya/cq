@@ -1,35 +1,94 @@
-# Cq
+# cq: conversation query
 
-TODO: Delete this and the text below, and describe your gem
+cq lists, shows and searches conversation histories of [Claude Code](https://claude.com/claude-code) across projects.
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/cq`. To experiment with that code, run `bin/console` for an interactive prompt.
+```console
+$ cq ls
+25c8a648-56e2-4d05-8b94-10b70d34e5b6	2026-11-07 16:48	cqの仕様を見直したい
+851394d9-d9d5-4511-bb66-53cf9403ac46	2026-11-17 10:23	Tmuxウィンドウタイトル変更テスト
+$ cq show 8513 > session.md
+$ cq grep -i tmux
+851394d9-d9d5-4511-bb66-53cf9403ac46:tmuxのウィンドウタイトルを変えたい。
+```
+
+Only Claude Code is supported for now.
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
+cq is not released to RubyGems.org yet. Install it from the repository:
 
 ```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+git clone https://github.com/nishidayuya/cq.git
+cd cq
+bundle install
+bundle exec rake install
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
-
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
-```
+cq requires Ruby 3.2 or later.
 
 ## Usage
 
-TODO: Write usage instructions here
+```
+cq list [-l]                        # alias: ls
+cq show [-v] ID
+cq grep [-l] [-i] PATTERN [ID...]
+```
+
+Run `cq --help` or `cq COMMAND --help` for the usage.
+
+### `cq list`
+
+Lists sessions, the least recently updated first. Each line has the session ID, the last updated time and the title, separated by tabs.
+
+| Option | Description |
+| --- | --- |
+| `-l` | Show also the start time and the project path |
+
+The title is the custom title of the session if it has one, or the first line of the first user utterance.
+
+### `cq show`
+
+Shows a session in Markdown. You can give a prefix of a session ID. If the prefix matches more than one session, cq shows the candidates and fails.
+
+By default, cq shows only what the user and the assistant said. Headings in them are shifted to start from level 3, below the `## User` and `## Assistant` headings.
+
+| Option | Description |
+| --- | --- |
+| `-v` | Show also thinkings, tool calls, tool results and meta utterances |
+
+### `cq grep`
+
+Searches what the user and the assistant said with a Ruby regular expression, and shows matched lines as `ID:LINE`. Give session IDs after the pattern to search only those sessions.
+
+| Option | Description |
+| --- | --- |
+| `-l` | Show only the IDs of matched sessions |
+| `-i` | Ignore case |
+
+### Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | `cq grep` found no match |
+| 2 | Error |
+
+### Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `CLAUDE_CONFIG_DIR` | The configuration directory of Claude Code. Defaults to `~/.claude`. |
+
+See [docs/specification.md](docs/specification.md) for the details.
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
-
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+After checking out the repo, run `bin/setup` to install dependencies. Then, run `bundle exec rake` to run the tests and RuboCop. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/nishidayuya/cq.
+
+## License
+
+cq is available under the X11 License. See [LICENSE.txt](LICENSE.txt).

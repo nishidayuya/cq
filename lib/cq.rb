@@ -1,23 +1,17 @@
 # frozen_string_literal: true
 
-# Cq is a tool for managing Gemini history
+# Cq lists, shows and searches conversation histories of AI coding agents.
 module Cq
-  # Gemini related functionality
-  module Gemini
-  end
-
-  # Claudecode related functionality
-  module Claudecode
-  end
+  TIME_FORMAT = "%Y-%m-%d %H:%M"
 
   # Base error class for Cq
   class Error < StandardError
   end
 end
 
-require_relative "cq/claudecode/history_scanner"
-require_relative "cq/claudecode/session"
 require_relative "cq/cli"
-require_relative "cq/gemini/history_scanner"
-require_relative "cq/gemini/session"
+require_relative "cq/entry"
+require_relative "cq/history"
+require_relative "cq/markdown"
+require_relative "cq/session"
 require_relative "cq/version"

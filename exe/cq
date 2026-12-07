@@ -3,4 +3,4 @@
 
 require "cq"
 
-Cq::Cli.start(ARGV.map { |arg| arg.dup.force_encoding("UTF-8") })
+exit(Cq::Cli.new.run(ARGV))
