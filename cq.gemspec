@@ -14,7 +14,6 @@ Gem::Specification.new do |spec|
     "It shows a session in Markdown and searches utterances with a regular expression."
   spec.homepage = "https://github.com/nishidayuya/cq"
   spec.required_ruby_version = ">= 3.2.0"
-  spec.metadata["allowed_push_host"] = "Set to your gem server 'https://example.com'"
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/nishidayuya/cq"
   spec.metadata["rubygems_mfa_required"] = "true"
