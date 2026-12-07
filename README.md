@@ -1,4 +1,4 @@
-# cq
+# cq: conversation query
 
 cq lists, shows and searches conversation histories of [Claude Code](https://claude.com/claude-code) across projects.
 
