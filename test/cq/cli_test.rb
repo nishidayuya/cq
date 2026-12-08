@@ -5,6 +5,7 @@ require "pathname"
 require "stringio"
 require "test_helper"
 require "tmpdir"
+require "yaml"
 
 class Cq::CliTest < Test::Unit::TestCase
   ID_A = "aaaa1111-0000-4000-8000-000000000001"
@@ -395,6 +396,25 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_match(/\Acq: invalid pattern: /, stderr)
   end
 
+  def test_skill_shows_a_skill_file_for_ai_agents
+    status, stdout, stderr = cq("skill")
+
+    assert_equal([0, ""], [status, stderr])
+    match_data = stdout.match(/\A---\n(?<front_matter>.*?)\n---\n(?<body>.*)\z/m)
+    assert_not_nil(match_data)
+    front_matter = YAML.safe_load(match_data[:front_matter])
+    assert_equal("cq", front_matter["name"])
+    assert_match(/\S/, front_matter["description"])
+    assert_include(match_data[:body], "cq #{Cq::VERSION}")
+  end
+
+  data("list", "cq list")
+  data("show", "cq show")
+  data("grep", "cq grep")
+  def test_skill_describes_every_command(data)
+    assert_include(cq("skill")[1], "`#{data}")
+  end
+
   def test_help_shows_usage
     status, stdout, stderr = cq("--help")
 
@@ -418,6 +438,7 @@ class Cq::CliTest < Test::Unit::TestCase
   data("unknown option", [%w[list -f], "cq: invalid option: -f\nUsage: cq list [-l]"])
   data("option before command", [%w[-l list], "cq: unknown command: -l\nUsage: cq COMMAND"])
   data("extra argument", [%w[list extra], "cq: wrong number of arguments\nUsage: cq list [-l]"])
+  data("extra argument of skill", [%w[skill extra], "cq: wrong number of arguments\nUsage: cq skill"])
   data("missing argument", [%w[show], "cq: wrong number of arguments\nUsage: cq show [-v] ID"])
   def test_usage_error(data)
     args, expected_stderr_head = data
