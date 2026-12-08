@@ -121,7 +121,7 @@ class Cq::Cli
 
   def skill(args)
     parse_options(args, "Usage: cq skill", {}, 0..0)
-    @stdout.print(Cq::SKILL)
+    @stdout.print(Cq.skill)
     EXIT_STATUS_SUCCESS
   end
 
