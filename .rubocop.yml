@@ -20,7 +20,6 @@ Style/MissingElse:
   Enabled: false
 Style/DisableCopsWithinSourceCodeDirective:
   AllowedCops:
-    - Style/FormatStringToken
     - Style/StringHashKeys
 
 Bundler/GemVersion:
@@ -83,6 +82,10 @@ Style/NegatedIf:
 #   There is no problem on another case.
 Style/StringLiterals:
   EnforcedStyle: double_quotes
+
+# Use String#% to fill a template with a hash: template % {VERSION:}
+Style/FormatString:
+  EnforcedStyle: percent
 
 # To define private constants.
 Lint/UselessAccessModifier:
