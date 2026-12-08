@@ -36,6 +36,7 @@ cq requires Ruby 3.2 or later.
 cq list [-l]                        # alias: ls
 cq show [-v] ID
 cq grep [-l] [-i] PATTERN [ID...]
+cq skill
 ```
 
 Run `cq --help` or `cq COMMAND --help` for the usage.
@@ -68,6 +69,17 @@ Searches what the user and the assistant said with a Ruby regular expression, an
 | --- | --- |
 | `-l` | Show only the IDs of matched sessions |
 | `-i` | Ignore case |
+
+### `cq skill`
+
+Shows a skill file (`SKILL.md`) that teaches AI agents how to use cq. Save it in the skills directory of your agent, or let your agent read it:
+
+```bash
+mkdir -p ~/.claude/skills/cq
+cq skill > ~/.claude/skills/cq/SKILL.md
+```
+
+The skill file is for the installed version of cq. Save it again after updating cq.
 
 ### Exit status
 

@@ -12,6 +12,7 @@ class Cq::Cli
         list, ls [-l]                    List sessions
         show [-v] ID                     Show a session in Markdown
         grep [-l] [-i] PATTERN [ID...]   Search utterances of sessions
+        skill                            Show a skill file (SKILL.md) for AI agents
 
     Options:
         -h, --help                       Show this help
@@ -63,6 +64,8 @@ class Cq::Cli
       show(args)
     when "grep"
       grep(args)
+    when "skill"
+      skill(args)
     when "-h", "--help"
       @stdout.puts(USAGE)
       EXIT_STATUS_SUCCESS
@@ -114,6 +117,12 @@ class Cq::Cli
       @stdout.puts(options.include?(:l) ? session.id : lines.map { |line| "#{session.id}:#{line}" })
     end
     exit_status
+  end
+
+  def skill(args)
+    parse_options(args, "Usage: cq skill", {}, 0..0)
+    @stdout.print(Cq.skill)
+    EXIT_STATUS_SUCCESS
   end
 
   def parse_options(args, banner, flags, arity)

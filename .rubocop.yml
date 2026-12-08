@@ -83,6 +83,10 @@ Style/NegatedIf:
 Style/StringLiterals:
   EnforcedStyle: double_quotes
 
+# Use String#% to fill a template with a hash: template % {VERSION:}
+Style/FormatString:
+  EnforcedStyle: percent
+
 # To define private constants.
 Lint/UselessAccessModifier:
   Enabled: false
