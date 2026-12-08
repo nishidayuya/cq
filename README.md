@@ -1,5 +1,9 @@
 # cq: conversation query
 
+[![License X11](https://img.shields.io/badge/license-X11-blue.svg)](https://raw.githubusercontent.com/nishidayuya/cq/main/LICENSE.txt)
+[![Gem Version](https://img.shields.io/gem/v/cq)](https://rubygems.org/gems/cq)
+[![Build Status](https://github.com/nishidayuya/cq/actions/workflows/main.yml/badge.svg)](https://github.com/nishidayuya/cq/actions/workflows/main.yml)
+
 cq lists, shows and searches conversation histories of [Claude Code](https://claude.com/claude-code) across projects.
 
 ```console
