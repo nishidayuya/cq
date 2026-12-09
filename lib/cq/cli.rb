@@ -13,10 +13,16 @@ class Cq::Cli
         show [-v] ID                     Show a session in Markdown
         grep [-l] [-i] PATTERN [ID...]   Search utterances of sessions
         skill                            Show a skill file (SKILL.md) for AI agents
+        resume [CLAUDE_ARGS...] ID       Resume a session with Claude Code
 
     Options:
         -h, --help                       Show this help
             --version                    Show the version
+  USAGE
+  RESUME_USAGE = <<~USAGE
+    Usage: cq resume [CLAUDE_ARGS...] ID
+    Runs "claude CLAUDE_ARGS... --resume ID" in the project path of the session.
+        -h, --help                       Show this help (only when given alone)
   USAGE
   EXIT_STATUS_SUCCESS = 0
   EXIT_STATUS_NO_MATCH = 1
@@ -66,6 +72,8 @@ class Cq::Cli
       grep(args)
     when "skill"
       skill(args)
+    when "resume"
+      resume(args)
     when "-h", "--help"
       @stdout.puts(USAGE)
       EXIT_STATUS_SUCCESS
@@ -123,6 +131,31 @@ class Cq::Cli
     parse_options(args, "Usage: cq skill", {}, 0..0)
     @stdout.print(Cq.skill)
     EXIT_STATUS_SUCCESS
+  end
+
+  # Does not parse options because they are for claude.
+  def resume(args)
+    raise(UsageError.new("wrong number of arguments", RESUME_USAGE)) if args.empty?
+
+    if [%w[-h], %w[--help]].include?(args)
+      @stdout.puts(RESUME_USAGE)
+      return EXIT_STATUS_SUCCESS
+    end
+
+    *claude_args, id = args
+    session = history.find(id)
+    raise(Cq::Error, "unknown project path: #{session.id}") if session.project_path == Cq::Session::UNKNOWN_PROJECT_PATH
+
+    project_path = Pathname(session.project_path)
+    raise(Cq::Error, "project path not found: #{project_path}") if !project_path.directory?
+
+    exec_claude(*claude_args, "--resume", session.id, chdir: project_path)
+  end
+
+  def exec_claude(*, chdir:)
+    Kernel.exec("claude", *, chdir: chdir.to_s)
+  rescue SystemCallError => e
+    raise(Cq::Error, "cannot execute claude: #{e.message}")
   end
 
   def parse_options(args, banner, flags, arity)

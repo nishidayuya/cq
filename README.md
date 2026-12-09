@@ -37,6 +37,7 @@ cq list [-l]                        # alias: ls
 cq show [-v] ID
 cq grep [-l] [-i] PATTERN [ID...]
 cq skill
+cq resume [CLAUDE_ARGS...] ID
 ```
 
 Run `cq --help` or `cq COMMAND --help` for the usage.
@@ -80,6 +81,17 @@ cq skill > ~/.claude/skills/cq/SKILL.md
 ```
 
 The skill file is for the installed version of cq. Save it again after updating cq.
+
+### `cq resume`
+
+Resumes a session with Claude Code. cq runs `claude CLAUDE_ARGS... --resume ID` in the project path of the session, the working directory where the session started, which `cq list -l` shows. You can give a prefix of a session ID like `cq show`.
+
+```bash
+cq resume 8513
+cq resume --model opus 8513
+```
+
+The arguments before the ID are passed to `claude` as they are. `cq resume -h` and `cq resume --help` show the usage of cq, not of claude.
 
 ### Exit status
 
