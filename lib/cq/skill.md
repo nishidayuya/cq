@@ -22,6 +22,7 @@ cq lists, shows and searches the conversation histories of Claude Code across al
   - Thinkings, tool calls and tool results are not searched.
 - `cq show [-v] ID` prints a session in Markdown: a header with the title, the project path and the times, then `## User` and `## Assistant` sections.
   - `-v` adds thinkings, tool calls, tool results and meta utterances. The output gets much longer.
+- `cq resume [CLAUDE_ARGS...] ID` runs `claude CLAUDE_ARGS... --resume ID` in the project path of the session, replacing the cq process. It is for the user to run in a terminal: do not run it yourself.
 
 An ID may be a prefix of a session ID. If a prefix matches more than one session, cq fails and lists the candidates on the standard error.
 
@@ -43,5 +44,5 @@ An ID may be a prefix of a session ID. If a prefix matches more than one session
 ## Notes
 
 - The current conversation is also a session, and it is usually the most recently updated one (the last line of `cq list`). Ignore it when it matches.
-- To resume a session, the user runs `cd PROJECT_PATH && claude --resume ID`.
+- To resume a session, the user runs `cq resume ID`.
 - Histories may contain secrets pasted by the user. Quote only the parts needed for the task.

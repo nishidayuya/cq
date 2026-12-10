@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "json"
+require "open3"
 require "pathname"
+require "rbconfig"
 require "stringio"
 require "test_helper"
 require "tmpdir"
@@ -11,6 +13,8 @@ class Cq::CliTest < Test::Unit::TestCase
   ID_A = "aaaa1111-0000-4000-8000-000000000001"
   ID_B = "aaaa2222-0000-4000-8000-000000000002"
   ID_C = "cccc3333-0000-4000-8000-000000000003"
+  LIB_PATH = Pathname(__dir__) / "../../lib"
+  EXE_PATH = Pathname(__dir__) / "../../exe/cq"
 
   def setup
     @config_path = Pathname(Dir.mktmpdir)
@@ -396,6 +400,63 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_match(/\Acq: invalid pattern: /, stderr)
   end
 
+  def test_resume_executes_claude_in_the_project_path
+    project_path = @config_path / "project"
+    project_path.mkpath
+    write_session(ID_A, [user("Hello", at: "2026-01-01T00:00:00Z", cwd: project_path.to_s)])
+
+    assert_equal(
+      ["#{project_path.realpath}\n--model\nopus\n--resume\n#{ID_A}\n", "", 0],
+      cq_process("resume", "--model", "opus", "aaaa1"),
+    )
+  end
+
+  def test_resume_fails_for_unknown_id_without_executing_claude
+    write_three_sessions
+
+    assert_equal(["", "cq: session not found: dddd\n", 2], cq_process("resume", "dddd"))
+  end
+
+  def test_resume_fails_for_ambiguous_id_without_executing_claude
+    write_three_sessions
+
+    stdout, stderr, status = cq_process("resume", "aaaa")
+
+    assert_equal(["", 2], [stdout, status])
+    assert_match(/\Acq: ambiguous session ID: aaaa\n/, stderr)
+  end
+
+  def test_resume_fails_for_unknown_project_path_without_executing_claude
+    write_session(ID_A, [{type: "user", timestamp: "2026-01-01T00:00:00Z", message: {role: "user", content: "Hello"}}])
+
+    assert_equal(["", "cq: unknown project path: #{ID_A}\n", 2], cq_process("resume", ID_A))
+  end
+
+  def test_resume_fails_for_missing_project_path_without_executing_claude
+    project_path = @config_path / "missing"
+    write_session(ID_A, [user("Hello", at: "2026-01-01T00:00:00Z", cwd: project_path.to_s)])
+
+    assert_equal(["", "cq: project path not found: #{project_path}\n", 2], cq_process("resume", ID_A))
+  end
+
+  def test_resume_fails_without_claude_in_path
+    write_session(ID_A, [user("Hello", at: "2026-01-01T00:00:00Z", cwd: @config_path.to_s)])
+
+    stdout, stderr, status = cq_process("resume", ID_A, path: (@config_path / "empty").to_s)
+
+    assert_equal(["", 2], [stdout, status])
+    assert_match(/\Acq: cannot execute claude: /, stderr)
+  end
+
+  data("short", "-h")
+  data("long", "--help")
+  def test_resume_help_shows_usage(data)
+    status, stdout, stderr = cq("resume", data)
+
+    assert_equal([0, ""], [status, stderr])
+    assert_match(/\AUsage: cq resume \[CLAUDE_ARGS\.\.\.\] ID\n/, stdout)
+  end
+
   def test_skill_shows_a_skill_file_for_ai_agents
     status, stdout, stderr = cq("skill")
 
@@ -411,6 +472,7 @@ class Cq::CliTest < Test::Unit::TestCase
   data("list", "cq list")
   data("show", "cq show")
   data("grep", "cq grep")
+  data("resume", "cq resume")
   def test_skill_describes_every_command(data)
     assert_include(cq("skill")[1], "`#{data}")
   end
@@ -440,6 +502,7 @@ class Cq::CliTest < Test::Unit::TestCase
   data("extra argument", [%w[list extra], "cq: wrong number of arguments\nUsage: cq list [-l]"])
   data("extra argument of skill", [%w[skill extra], "cq: wrong number of arguments\nUsage: cq skill"])
   data("missing argument", [%w[show], "cq: wrong number of arguments\nUsage: cq show [-v] ID"])
+  data("missing argument of resume", [%w[resume], "cq: wrong number of arguments\nUsage: cq resume"])
   def test_usage_error(data)
     args, expected_stderr_head = data
 
@@ -457,6 +520,30 @@ class Cq::CliTest < Test::Unit::TestCase
     env = {"CLAUDE_CONFIG_DIR" => @config_path.to_s} # rubocop:disable Style/StringHashKeys -- like ENV
     status = Cq::Cli.new(stdout:, stderr:, env:).run(args)
     [status, stdout.string, stderr.string]
+  end
+
+  # Runs cq in another process because "cq resume" replaces the process with
+  # claude. The fake claude prints the working directory and the arguments.
+  # Under "bundle exec", Bundler would be loaded through RUBYOPT and RubyGems,
+  # and fail to run git in cq.gemspec when PATH does not include git. cq uses
+  # no gems, so the process runs without them.
+  def cq_process(*, path: "#{fake_claude_path.dirname}:#{ENV.fetch('PATH', nil)}")
+    # rubocop:disable-next Style/StringHashKeys -- like ENV
+    env = {"CLAUDE_CONFIG_DIR" => @config_path.to_s, "PATH" => path, "RUBYOPT" => nil}
+    stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "--disable-gems", "-I#{LIB_PATH}", EXE_PATH.to_s, *)
+    [stdout, stderr, status.exitstatus]
+  end
+
+  def fake_claude_path
+    path = @config_path / "bin/claude"
+    path.dirname.mkpath
+    path.write(<<~SH)
+      #!/bin/sh
+      pwd -P
+      printf '%s\\n' "$@"
+    SH
+    path.chmod(0o755)
+    path
   end
 
   def write_session(id, records)
