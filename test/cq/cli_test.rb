@@ -439,6 +439,39 @@ class Cq::CliTest < Test::Unit::TestCase
     assert_equal(["", "cq: project path not found: #{project_path}\n", 2], cq_process("resume", ID_A))
   end
 
+  def test_resume_executes_claude_in_the_worktree_if_it_exists
+    original_path = @config_path / "project"
+    worktree_path = original_path / ".claude/worktrees/feature"
+    worktree_path.mkpath
+    write_worktree_session(ID_A, original_path:, worktree_path:)
+
+    assert_equal(["#{worktree_path.realpath}\n--resume\n#{ID_A}\n", "", 0], cq_process("resume", ID_A))
+  end
+
+  def test_resume_executes_claude_in_the_original_project_path_if_the_worktree_is_removed
+    original_path = @config_path / "project"
+    original_path.mkpath
+    worktree_path = original_path / ".claude/worktrees/feature"
+    write_worktree_session(ID_A, original_path:, worktree_path:)
+
+    assert_equal(
+      [
+        "#{original_path.realpath}\n--resume\n#{ID_A}\n",
+        "cq: warning: project path not found: #{worktree_path}; resuming in #{original_path}\n",
+        0,
+      ],
+      cq_process("resume", ID_A),
+    )
+  end
+
+  def test_resume_fails_if_both_the_worktree_and_the_original_project_path_are_missing
+    original_path = @config_path / "missing"
+    worktree_path = original_path / ".claude/worktrees/feature"
+    write_worktree_session(ID_A, original_path:, worktree_path:)
+
+    assert_equal(["", "cq: project path not found: #{worktree_path}\n", 2], cq_process("resume", ID_A))
+  end
+
   def test_resume_fails_without_claude_in_path
     write_session(ID_A, [user("Hello", at: "2026-01-01T00:00:00Z", cwd: @config_path.to_s)])
 
@@ -554,6 +587,23 @@ class Cq::CliTest < Test::Unit::TestCase
         file.puts(JSON.generate(record))
       end
     end
+  end
+
+  # Writes a session started with "claude -w" like Claude Code does: the
+  # session starts in the worktree, and the original project path is in
+  # "worktree-state" records.
+  def write_worktree_session(id, original_path:, worktree_path:)
+    worktree_state = {
+      type: "worktree-state",
+      worktreeSession: {
+        originalCwd: original_path.to_s,
+        worktreePath: worktree_path.to_s,
+        worktreeName: worktree_path.basename.to_s,
+        sessionId: id,
+      },
+      sessionId: id,
+    }
+    write_session(id, [worktree_state, user("Hello", at: "2026-01-01T00:00:00Z", cwd: worktree_path.to_s)])
   end
 
   def write_three_sessions
