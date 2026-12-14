@@ -25,6 +25,7 @@ class Cq::Session
     each_record do |record|
       read_time(record["timestamp"])
       @project_path ||= record["cwd"]
+      @original_project_path ||= original_cwd(record)
       @custom_title = first_line(record["customTitle"]) || @custom_title if record["type"] == "custom-title"
       @first_user_line ||= first_user_line(record)
     end
@@ -43,6 +44,12 @@ class Cq::Session
   # Returns the working directory where the session started.
   def project_path
     @project_path || UNKNOWN_PROJECT_PATH
+  end
+
+  # Returns the working directory where a worktree of Claude Code (such as
+  # "claude -w") was made from, or nil if the session has not used a worktree.
+  def original_project_path
+    @original_project_path && Pathname(@original_project_path)
   end
 
   # Returns a line for the default format of "cq list".
@@ -70,6 +77,18 @@ class Cq::Session
   end
 
   private
+
+  def original_cwd(record)
+    return if record["type"] != "worktree-state"
+
+    worktree_session = record["worktreeSession"]
+    return if !worktree_session.is_a?(Hash)
+
+    original_cwd = worktree_session["originalCwd"]
+    return if !original_cwd.is_a?(String) || original_cwd.empty?
+
+    original_cwd
+  end
 
   def first_user_line(record)
     user_entry = Cq::Entry.from_record(record).find { |entry| entry.kind == :user }

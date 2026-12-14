@@ -93,6 +93,8 @@ cq resume --model opus 8513
 
 The arguments before the ID are passed to `claude` as they are. `cq resume -h` and `cq resume --help` show the usage of cq, not of claude.
 
+For a session in a worktree made with `claude -w`, the project path is the worktree. If the worktree has been removed, cq resumes the session in the directory where the worktree was made from, with a warning.
+
 ### Exit status
 
 | Status | Meaning |

@@ -144,12 +144,22 @@ class Cq::Cli
 
     *claude_args, id = args
     session = history.find(id)
+    exec_claude(*claude_args, "--resume", session.id, chdir: resume_path(session))
+  end
+
+  # Returns the project path, or the original project path if the project path
+  # is a removed worktree.
+  def resume_path(session)
     raise(Cq::Error, "unknown project path: #{session.id}") if session.project_path == Cq::Session::UNKNOWN_PROJECT_PATH
 
     project_path = Pathname(session.project_path)
-    raise(Cq::Error, "project path not found: #{project_path}") if !project_path.directory?
+    return project_path if project_path.directory?
 
-    exec_claude(*claude_args, "--resume", session.id, chdir: project_path)
+    original_path = session.original_project_path
+    raise(Cq::Error, "project path not found: #{project_path}") if !original_path&.directory?
+
+    @stderr.puts("cq: warning: project path not found: #{project_path}; resuming in #{original_path}")
+    original_path
   end
 
   def exec_claude(*, chdir:)
