@@ -56,6 +56,8 @@ The title is the custom title of the session if it has one, or the first line of
 
 Shows a session in Markdown. You can give a prefix of a session ID. If the prefix matches more than one session, cq shows the candidates and fails.
 
+The header shows the title, the project path, the models that answered in the session and the start and last updated times.
+
 By default, cq shows only what the user and the assistant said. Headings in them are shifted to start from level 3, below the `## User` and `## Assistant` headings.
 
 | Option | Description |

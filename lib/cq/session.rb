@@ -7,6 +7,8 @@ require "time"
 class Cq::Session
   NO_TITLE = "(no title)"
   UNKNOWN_PROJECT_PATH = "(unknown)"
+  UNKNOWN_MODEL = "(unknown)"
+  SYNTHETIC_MODEL = "<synthetic>"
 
   class << self
     # Returns nil if the file is not a session.
@@ -22,12 +24,14 @@ class Cq::Session
 
   def initialize(path)
     @path = path
+    @models = []
     each_record do |record|
       read_time(record["timestamp"])
       @project_path ||= record["cwd"]
       @original_project_path ||= original_cwd(record)
       @custom_title = first_line(record["customTitle"]) || @custom_title if record["type"] == "custom-title"
       @first_user_line ||= first_user_line(record)
+      add_model(record)
     end
   end
 
@@ -50,6 +54,14 @@ class Cq::Session
   # "claude -w") was made from, or nil if the session has not used a worktree.
   def original_project_path
     @original_project_path && Pathname(@original_project_path)
+  end
+
+  # Returns the names of the models that answered, in the order of their first
+  # answers, or "(unknown)" if no model is recorded.
+  def model_names
+    return UNKNOWN_MODEL if @models.empty?
+
+    @models.join(", ")
   end
 
   # Returns a line for the default format of "cq list".
@@ -88,6 +100,18 @@ class Cq::Session
     return if !original_cwd.is_a?(String) || original_cwd.empty?
 
     original_cwd
+  end
+
+  def add_model(record)
+    return if record["type"] != "assistant"
+
+    message = record["message"]
+    return if !message.is_a?(Hash)
+
+    model = message["model"]
+    return if !model.is_a?(String) || model.empty? || model == SYNTHETIC_MODEL || @models.include?(model)
+
+    @models << model
   end
 
   def first_user_line(record)

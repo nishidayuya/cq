@@ -20,7 +20,7 @@ cq lists, shows and searches the conversation histories of Claude Code across al
   - `-i` ignores case.
   - Give IDs after the pattern to search only those sessions.
   - Thinkings, tool calls and tool results are not searched.
-- `cq show [-v] ID` prints a session in Markdown: a header with the title, the project path and the times, then `## User` and `## Assistant` sections.
+- `cq show [-v] ID` prints a session in Markdown: a header with the title, the project path, the models and the times, then `## User` and `## Assistant` sections.
   - `-v` adds thinkings, tool calls, tool results and meta utterances. The output gets much longer.
 - `cq resume [CLAUDE_ARGS...] ID` runs `claude CLAUDE_ARGS... --resume ID` in the project path of the session (or, if the session was in a removed worktree, in the directory where the worktree was made from), replacing the cq process. It is for the user to run in a terminal: do not run it yourself.
 

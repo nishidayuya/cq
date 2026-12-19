@@ -29,6 +29,7 @@ class Cq::Markdown
       [
         "- Title: #{@session.title}",
         "- Project Path: #{@session.project_path}",
+        "- Model: #{@session.model_names}",
         "- Started: #{@session.started_at.strftime(Cq::TIME_FORMAT)}",
         "- Last Updated: #{@session.updated_at.strftime(Cq::TIME_FORMAT)}",
       ].join("\n"),
