@@ -120,6 +120,7 @@ class Cq::CliTest < Test::Unit::TestCase
 
           - Title: Hello Claude
           - Project Path: /work/proj
+          - Model: claude-opus-5-5
           - Started: 2026-01-01 09:00
           - Last Updated: 2026-01-01 09:05
 
@@ -294,6 +295,39 @@ class Cq::CliTest < Test::Unit::TestCase
       Pasted again
       </pasted_content id="cd34">
     MARKDOWN
+  end
+
+  def test_show_shows_models_in_the_order_of_their_first_answers_without_synthetic_ones
+    write_session(
+      ID_A,
+      [
+        user("Hello", at: "2026-01-01T00:00:00Z"),
+        assistant([{type: "text", text: "Hi"}], at: "2026-01-01T00:01:00Z", model: "claude-sonnet-5-5"),
+        assistant([{type: "text", text: "Error"}], at: "2026-01-01T00:02:00Z", model: "<synthetic>"),
+        assistant([{type: "text", text: "Hi again"}], at: "2026-01-01T00:03:00Z", model: "claude-opus-5-5"),
+        assistant([{type: "text", text: "Bye"}], at: "2026-01-01T00:04:00Z", model: "claude-sonnet-5-5"),
+      ],
+    )
+
+    status, stdout, stderr = cq("show", ID_A)
+
+    assert_equal([0, ""], [status, stderr])
+    assert_includes(stdout.lines, "- Model: claude-sonnet-5-5, claude-opus-5-5\n")
+  end
+
+  def test_show_shows_unknown_model_without_answers_of_models
+    write_session(
+      ID_A,
+      [
+        user("Hello", at: "2026-01-01T00:00:00Z"),
+        assistant([{type: "text", text: "Error"}], at: "2026-01-01T00:01:00Z", model: "<synthetic>"),
+      ],
+    )
+
+    status, stdout, stderr = cq("show", ID_A)
+
+    assert_equal([0, ""], [status, stderr])
+    assert_includes(stdout.lines, "- Model: (unknown)\n")
   end
 
   def test_show_accepts_a_prefix_of_id
@@ -654,7 +688,7 @@ class Cq::CliTest < Test::Unit::TestCase
     {type: "user", timestamp: at, cwd: "/work/proj", message: {role: "user", content:}, **attributes}
   end
 
-  def assistant(content, at:)
-    {type: "assistant", timestamp: at, cwd: "/work/proj", message: {role: "assistant", content:}}
+  def assistant(content, at:, model: "claude-opus-5-5")
+    {type: "assistant", timestamp: at, cwd: "/work/proj", message: {role: "assistant", model:, content:}}
   end
 end
