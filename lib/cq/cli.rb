@@ -13,15 +13,17 @@ class Cq::Cli
         show [-v] ID                     Show a session in Markdown
         grep [-l] [-i] PATTERN [ID...]   Search utterances of sessions
         skill                            Show a skill file (SKILL.md) for AI agents
-        resume [CLAUDE_ARGS...] ID       Resume a session with Claude Code
+        resume [AGENT_ARGS...] ID        Resume a session with its agent
 
     Options:
         -h, --help                       Show this help
             --version                    Show the version
   USAGE
   RESUME_USAGE = <<~USAGE
-    Usage: cq resume [CLAUDE_ARGS...] ID
-    Runs "claude CLAUDE_ARGS... --resume ID" in the project path of the session.
+    Usage: cq resume [AGENT_ARGS...] ID
+    Runs the agent of the session in its project path:
+      "claude AGENT_ARGS... --resume UUID" for Claude Code (ID ending with ":cc")
+      "agy AGENT_ARGS... --conversation UUID" for Google Antigravity (ID ending with ":agy")
         -h, --help                       Show this help (only when given alone)
   USAGE
   EXIT_STATUS_SUCCESS = 0
@@ -133,7 +135,7 @@ class Cq::Cli
     EXIT_STATUS_SUCCESS
   end
 
-  # Does not parse options because they are for claude.
+  # Does not parse options because they are for the agent.
   def resume(args)
     raise(UsageError.new("wrong number of arguments", RESUME_USAGE)) if args.empty?
 
@@ -142,9 +144,9 @@ class Cq::Cli
       return EXIT_STATUS_SUCCESS
     end
 
-    *claude_args, id = args
+    *agent_args, id = args
     session = history.find(id)
-    exec_claude(*claude_args, "--resume", session.id, chdir: resume_path(session))
+    exec_agent(*session.resume_command(agent_args), chdir: resume_path(session))
   end
 
   # Returns the project path, or the original project path if the project path
@@ -162,10 +164,10 @@ class Cq::Cli
     original_path
   end
 
-  def exec_claude(*, chdir:)
-    Kernel.exec("claude", *, chdir: chdir.to_s)
+  def exec_agent(command, *, chdir:)
+    Kernel.exec(command, *, chdir: chdir.to_s)
   rescue SystemCallError => e
-    raise(Cq::Error, "cannot execute claude: #{e.message}")
+    raise(Cq::Error, "cannot execute #{command}: #{e.message}")
   end
 
   def parse_options(args, banner, flags, arity)
@@ -205,13 +207,25 @@ class Cq::Cli
   end
 
   def history
-    @history ||= Cq::History.new(config_path, stderr: @stderr)
+    @history ||= Cq::History.new(
+      [
+        Cq::ClaudeCode::History.new(claude_config_path, stderr: @stderr),
+        Cq::Antigravity::History.new(home_path / ".gemini/antigravity-cli", stderr: @stderr),
+      ],
+    )
   end
 
-  def config_path
+  def claude_config_path
     s_config_path = @env["CLAUDE_CONFIG_DIR"]
-    return Pathname(Dir.home) / ".claude" if s_config_path.nil? || s_config_path.empty?
+    return home_path / ".claude" if s_config_path.nil? || s_config_path.empty?
 
     Pathname(s_config_path)
+  end
+
+  def home_path
+    s_home_path = @env["HOME"]
+    return Pathname(Dir.home) if s_home_path.nil? || s_home_path.empty?
+
+    Pathname(s_home_path)
   end
 end

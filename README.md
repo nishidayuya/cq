@@ -4,18 +4,28 @@
 [![Gem Version](https://img.shields.io/gem/v/cq)](https://rubygems.org/gems/cq)
 [![Build Status](https://github.com/nishidayuya/cq/actions/workflows/main.yml/badge.svg)](https://github.com/nishidayuya/cq/actions/workflows/main.yml)
 
-cq lists, shows and searches conversation histories of [Claude Code](https://claude.com/claude-code) across projects.
+cq lists, shows and searches conversation histories of AI coding agents across projects.
 
 ```console
 $ cq ls
-25c8a648-56e2-4d05-8b94-10b70d34e5b6	2026-11-07 16:48	cqの仕様を見直したい
-851394d9-d9d5-4511-bb66-53cf9403ac46	2026-11-17 10:23	Tmuxウィンドウタイトル変更テスト
+25c8a648-56e2-4d05-8b94-10b70d34e5b6:cc	2026-11-07 16:48	cqの仕様を見直したい
+8b578e0c-3f4f-40ea-a5b8-47d1b4ff4667:agy	2026-11-17 02:14	Video Generation Command Example
+851394d9-d9d5-4511-bb66-53cf9403ac46:cc	2026-11-17 10:23	Tmuxウィンドウタイトル変更テスト
 $ cq show 8513 > session.md
 $ cq grep -i tmux
-851394d9-d9d5-4511-bb66-53cf9403ac46:tmuxのウィンドウタイトルを変えたい。
+851394d9-d9d5-4511-bb66-53cf9403ac46:cc:tmuxのウィンドウタイトルを変えたい。
 ```
 
-Only Claude Code is supported for now.
+cq supports these agents:
+
+| Agent | Agent name | History |
+| --- | --- | --- |
+| [Claude Code](https://claude.com/claude-code) | `cc` | `$CLAUDE_CONFIG_DIR/projects/` (`~/.claude/projects/` by default) |
+| The CLI of [Google Antigravity](https://antigravity.google/) (`agy`) | `agy` | `~/.gemini/antigravity-cli/conversations/` |
+
+A session ID is the UUID of the session and the agent name separated by a colon, such as `851394d9-d9d5-4511-bb66-53cf9403ac46:cc`.
+
+Google Antigravity does not publish the format of its histories. cq reads the format that Antigravity CLI has recorded, and may fail to read histories of other versions. cq warns about histories that it cannot read, and skips them.
 
 ## Installation
 
@@ -37,24 +47,24 @@ cq list [-l]                        # alias: ls
 cq show [-v] ID
 cq grep [-l] [-i] PATTERN [ID...]
 cq skill
-cq resume [CLAUDE_ARGS...] ID
+cq resume [AGENT_ARGS...] ID
 ```
 
 Run `cq --help` or `cq COMMAND --help` for the usage.
 
 ### `cq list`
 
-Lists sessions, the least recently updated first. Each line has the session ID, the last updated time and the title, separated by tabs.
+Lists sessions of all agents, the least recently updated first. Each line has the session ID, the last updated time and the title, separated by tabs.
 
 | Option | Description |
 | --- | --- |
 | `-l` | Show also the start time and the project path |
 
-The title is the custom title of the session if it has one, or the first line of the first user utterance.
+The title is the custom title of the session (Claude Code) or the title of the conversation (Antigravity) if it has one, or the first line of the first user utterance.
 
 ### `cq show`
 
-Shows a session in Markdown. You can give a prefix of a session ID. If the prefix matches more than one session, cq shows the candidates and fails.
+Shows a session in Markdown. You can give a prefix of the UUID of a session, optionally followed by a colon and an agent name: `8513` matches sessions of all agents whose UUIDs start with `8513`, and `8513:agy` matches only those of Antigravity. If the ID matches more than one session, cq shows the candidates and fails.
 
 The header shows the title, the project path, the models that answered in the session and the start and last updated times.
 
@@ -86,14 +96,20 @@ The skill file is for the installed version of cq. Save it again after updating 
 
 ### `cq resume`
 
-Resumes a session with Claude Code. cq runs `claude CLAUDE_ARGS... --resume ID` in the project path of the session, the working directory where the session started, which `cq list -l` shows. You can give a prefix of a session ID like `cq show`.
+Resumes a session with its agent in the project path of the session, the working directory where the session started, which `cq list -l` shows. You can give an ID like `cq show`.
+
+| Agent | Command |
+| --- | --- |
+| Claude Code | `claude AGENT_ARGS... --resume UUID` |
+| Antigravity | `agy AGENT_ARGS... --conversation UUID` |
 
 ```bash
 cq resume 8513
 cq resume --model opus 8513
+cq resume 8b57:agy
 ```
 
-The arguments before the ID are passed to `claude` as they are. `cq resume -h` and `cq resume --help` show the usage of cq, not of claude.
+The arguments before the ID are passed to the command of the agent as they are. `cq resume -h` and `cq resume --help` show the usage of cq, not of the agent.
 
 For a session in a worktree made with `claude -w`, the project path is the worktree. If the worktree has been removed, cq resumes the session in the directory where the worktree was made from, with a warning.
 

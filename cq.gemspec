@@ -8,9 +8,9 @@ Gem::Specification.new do |spec|
   spec.authors = ["Yuya.Nishida."]
   spec.email = ["yuya@j96.org"]
 
-  spec.summary = "Conversation query: list, show and search conversation histories of Claude Code"
+  spec.summary = "Conversation query: list, show and search conversation histories of AI coding agents"
   spec.description =
-    "cq lists, shows and searches conversation histories of Claude Code across projects. " \
+    "cq lists, shows and searches conversation histories of Claude Code and Google Antigravity across projects. " \
     "It shows a session in Markdown and searches utterances with a regular expression."
   spec.homepage = "https://github.com/nishidayuya/cq"
   spec.required_ruby_version = ">= 3.2.0"
@@ -32,8 +32,7 @@ Gem::Specification.new do |spec|
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  # Uncomment to register a new dependency of your gem
-  # spec.add_dependency "example-gem", "~> 1.0"
+  spec.add_dependency("sqlite3", ">= 2.0")
 
   # For more information and examples about making a new gem, check out our
   # guide at: https://bundler.io/guides/creating_gem.html
