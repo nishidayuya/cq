@@ -1,13 +1,15 @@
 ---
 name: cq
-description: Lists, shows and searches past Claude Code conversation histories across all projects with the cq command. Use when the user refers to a previous conversation or session, asks what was discussed, decided or investigated before, or wants to find a session to resume.
+description: Lists, shows and searches past conversation histories of Claude Code and Google Antigravity across all projects with the cq command. Use when the user refers to a previous conversation or session, asks what was discussed, decided or investigated before, or wants to find a session to resume.
 ---
 
 # cq
 
 This skill is for cq %{VERSION}. Run `cq --version` to see the installed version, and `cq COMMAND --help` for the usage of each command.
 
-cq lists, shows and searches the conversation histories of Claude Code across all projects. It reads the histories in `$CLAUDE_CONFIG_DIR` (`~/.claude` by default) and never changes them.
+cq lists, shows and searches the conversation histories of Claude Code and the CLI of Google Antigravity (`agy`) across all projects. It reads the histories in `$CLAUDE_CONFIG_DIR` (`~/.claude` by default) and `~/.gemini/antigravity-cli`, and never changes them.
+
+A session ID is the UUID of the session and the agent name separated by a colon: `UUID:cc` for Claude Code and `UUID:agy` for Antigravity.
 
 ## Commands
 
@@ -22,9 +24,9 @@ cq lists, shows and searches the conversation histories of Claude Code across al
   - Thinkings, tool calls and tool results are not searched.
 - `cq show [-v] ID` prints a session in Markdown: a header with the title, the project path, the models and the times, then `## User` and `## Assistant` sections.
   - `-v` adds thinkings, tool calls, tool results and meta utterances. The output gets much longer.
-- `cq resume [CLAUDE_ARGS...] ID` runs `claude CLAUDE_ARGS... --resume ID` in the project path of the session (or, if the session was in a removed worktree, in the directory where the worktree was made from), replacing the cq process. It is for the user to run in a terminal: do not run it yourself.
+- `cq resume [AGENT_ARGS...] ID` runs `claude AGENT_ARGS... --resume UUID` (Claude Code) or `agy AGENT_ARGS... --conversation UUID` (Antigravity) in the project path of the session (or, if a session of Claude Code was in a removed worktree, in the directory where the worktree was made from), replacing the cq process. It is for the user to run in a terminal: do not run it yourself.
 
-An ID may be a prefix of a session ID. If a prefix matches more than one session, cq fails and lists the candidates on the standard error.
+An ID may be a prefix of the UUID of a session, optionally followed by a colon and an agent name, such as `8513` or `8513:agy`. If an ID matches more than one session, cq fails and lists the candidates on the standard error.
 
 ## Exit status
 
